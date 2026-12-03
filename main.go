@@ -11,6 +11,7 @@ import (
 	"expenseapp/service"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/recover" //
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -25,9 +26,10 @@ var seedUsers = []domain.User{
 	{ID: 4, Name: "Mana", Email: "mana@example.com", Role: domain.RoleManager},
 	{ID: 5, Name: "Fah", Email: "fah@example.com", Role: domain.RoleFinance},
 	{ID: 6, Name: "Fon", Email: "fon@example.com", Role: domain.RoleFinance},
+	{ID: 7, Name: "Fontify", Email: "fontify@example.com", Role: domain.RoleFinance},
 }
 
-var seed = []domain.Category{
+var seedCategory = []domain.Category{
 	{Name: "ค่าเดินทาง"},
 	{Name: "ค่าอาหาร"},
 	{Name: "ค่าที่พัก"},
@@ -60,13 +62,16 @@ func main() {
 
 	categoryRepo := repository.NewCategoryRepository(db)
 	// seed := []domain.Category{{Name: "ค่าเดินทาง"}, {Name: "ค่าอาหาร"}, {Name: "ค่าที่พัก"}}
-	if err := categoryRepo.Seed(context.Background(), seed); err != nil {
+	if err := categoryRepo.Seed(context.Background(), seedCategory); err != nil {
 		log.Fatalf("seed categories:%v", err)
 	}
 	categorySvc := service.NewCategoryService(categoryRepo)
 	categoryHandler := handler.NewCategoryHandler(categorySvc)
 
-	app := fiber.New()
+	// บอก Fiber ว่าเวลามี error ให้ใช้ฟังก์ชันของเราแทนตัวเริ่มต้น
+	app := fiber.New(fiber.Config{ErrorHandler: handler.ErrorHandler})
+	//	ถ้าโค้ดเกิด panic (เช่น เข้าถึง pointer ที่เป็น nil) ปกติทั้งเซิร์ฟเวอร์จะล่ม recover จะดักไว้แล้วแปลงเป็น error ส่งให้ ErrorHandler ตอบ 500 เซิร์ฟเวอร์จึงทำงานต่อได้
+	app.Use(recover.New())
 
 	api := app.Group("/api/v1", handler.Auth(userSvc))
 
