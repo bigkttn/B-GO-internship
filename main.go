@@ -27,6 +27,12 @@ var seedUsers = []domain.User{
 	{ID: 6, Name: "Fon", Email: "fon@example.com", Role: domain.RoleFinance},
 }
 
+var seed = []domain.Category{
+	{Name: "ค่าเดินทาง"},
+	{Name: "ค่าอาหาร"},
+	{Name: "ค่าที่พัก"},
+}
+
 func main() {
 	_ = godotenv.Load()
 
@@ -53,7 +59,7 @@ func main() {
 	userSvc := service.NewUserService(userRepo)
 
 	categoryRepo := repository.NewCategoryRepository(db)
-	seed := []domain.Category{{Name: "ค่าเดินทาง"}, {Name: "ค่าอาหาร"}, {Name: "ค่าที่พัก"}}
+	// seed := []domain.Category{{Name: "ค่าเดินทาง"}, {Name: "ค่าอาหาร"}, {Name: "ค่าที่พัก"}}
 	if err := categoryRepo.Seed(context.Background(), seed); err != nil {
 		log.Fatalf("seed categories:%v", err)
 	}
