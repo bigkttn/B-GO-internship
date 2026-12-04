@@ -17,4 +17,7 @@ type ClaimRepository interface {
 	Create(ctx context.Context, claim *ExpenseClaim) error
 	FindByID(ctx context.Context, id uint) (*ExpenseClaim, error)
 	AddItem(ctx context.Context, item *ExpenseItem) error
+	UpdateItem(ctx context.Context, item *ExpenseItem) error
+	DeleteItem(ctx context.Context, claimID, itemID uint) error
+	Delete(ctx context.Context, claimID uint) error
 }

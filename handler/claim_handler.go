@@ -1,0 +1,148 @@
+package handler
+
+import (
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"expenseapp/domain"
+	"expenseapp/service"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/shopspring/decimal"
+)
+
+// numeric(12,2) เก็บได้สูงสุด 9,999,999,999.99
+var maxAmount = decimal.RequireFromString("9999999999.99")
+
+type ClaimHandler struct {
+	svc *service.ClaimService
+}
+
+func NewClaimHandler(svc *service.ClaimService) *ClaimHandler {
+	return &ClaimHandler{svc: svc}
+}
+
+func (h *ClaimHandler) Create(c fiber.Ctx) error {
+	claim, err := h.svc.Create(c.Context(), currentUser(c))
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(claim)
+}
+
+func (h *ClaimHandler) Get(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	claim, err := h.svc.Get(c.Context(), currentUser(c), id)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(claim)
+}
+
+type itemRequest struct {
+	CategoryID  uint            `json:"category_id"`
+	Amount      decimal.Decimal `json:"amount"`
+	ExpenseDate string          `json:"expense_date"`
+	Description string          `json:"description"`
+}
+
+func (h *ClaimHandler) AddItem(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	var req itemRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
+	}
+	item, msg := req.toItem()
+	if msg != "" {
+		return writeValidationError(c, msg)
+	}
+	created, err := h.svc.AddItem(c.Context(), currentUser(c), id, item)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.Status(fiber.StatusCreated).JSON(created)
+}
+
+// toItem ตรวจทุก field แล้วแปลงเป็น domain.ExpenseItem
+// คืนข้อความ error ภาษาไทย ถ้าไม่ผ่าน ("" = ผ่าน)
+func (r itemRequest) toItem() (domain.ExpenseItem, string) {
+	if r.CategoryID == 0 {
+		return domain.ExpenseItem{}, "category_id ต้องระบุและมากกว่า 0"
+	}
+	if r.Amount.Sign() <= 0 {
+		return domain.ExpenseItem{}, "amount ต้องมากกว่า 0"
+	}
+	if !r.Amount.Equal(r.Amount.Round(2)) {
+		return domain.ExpenseItem{}, "amount มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง"
+	}
+	if r.Amount.GreaterThan(maxAmount) {
+		return domain.ExpenseItem{}, "amount ต้องไม่เกิน 9999999999.99"
+	}
+	date, err := time.Parse(time.DateOnly, r.ExpenseDate)
+	if err != nil {
+		return domain.ExpenseItem{}, "expense_date ต้องเป็นรูปแบบ YYYY-MM-DD"
+	}
+	desc := strings.TrimSpace(r.Description)
+	if desc == "" || utf8.RuneCountInString(desc) > 500 {
+		return domain.ExpenseItem{}, "description ต้องมี 1-500 ตัวอักษร"
+	}
+	return domain.ExpenseItem{
+		CategoryID:  r.CategoryID,
+		Amount:      r.Amount,
+		ExpenseDate: domain.Date{Time: date},
+		Description: desc,
+	}, ""
+}
+
+func (h *ClaimHandler) UpdateItem(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	itemID := fiber.Params[uint](c, "itemId")
+
+	if id == 0 || itemID == 0 {
+		return writeValidationError(c, "id และ itemId ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+
+	var req itemRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
+	}
+	item, msg := req.toItem()
+	if msg != "" {
+		return writeValidationError(c, msg)
+	}
+	updated, err := h.svc.UpdateItem(c.Context(), currentUser(c), id, itemID, item)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(updated)
+}
+
+func (h *ClaimHandler) DeleteItem(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	itemID := fiber.Params[uint](c, "itemId")
+	if id == 0 || itemID == 0 {
+		return writeValidationError(c, "id และ itemId ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	if err := h.svc.DeleteItem(c.Context(), currentUser(c), id, itemID); err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *ClaimHandler) Delete(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	if err := h.svc.Delete(c.Context(), currentUser(c), id); err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}

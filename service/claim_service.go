@@ -38,21 +38,38 @@ func (s *ClaimService) Get(ctx context.Context, user domain.User, id uint) (*dom
 	return claim, nil
 }
 
-func (s *ClaimService) AddItem(ctx context.Context, user domain.User, claimID uint, item domain.ExpenseItem) (*domain.ExpenseItem, error) {
+func (s *ClaimService) checkOwner(ctx context.Context, user domain.User, claimID uint) error {
 	claim, err := s.claims.FindByID(ctx, claimID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if claim.OwnerID != user.ID {
-		return nil, domain.ErrForbidden
+		return domain.ErrForbidden
 	}
-	ok, err := s.categories.Exists(ctx, item.CategoryID)
+	return nil
+}
+
+func (s *ClaimService) checkCategory(ctx context.Context, categoryID uint) error {
+	ok, err := s.categories.Exists(ctx, categoryID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !ok {
-		return nil, domain.ErrCategoryNotFound
+		return domain.ErrCategoryNotFound
 	}
+	return nil
+}
+
+func (s *ClaimService) AddItem(ctx context.Context, user domain.User, claimID uint, item domain.ExpenseItem) (*domain.ExpenseItem, error) {
+
+	if err := s.checkOwner(ctx, user, claimID); err != nil {
+		return nil, err
+	}
+
+	if err := s.checkCategory(ctx, item.CategoryID); err != nil {
+		return nil, err
+	}
+
 	item.ClaimID = claimID
 	if err := s.claims.AddItem(ctx, &item); err != nil {
 		return nil, err
@@ -61,11 +78,42 @@ func (s *ClaimService) AddItem(ctx context.Context, user domain.User, claimID ui
 
 }
 
+func (s *ClaimService) UpdateItem(ctx context.Context, user domain.User, claimID, itemID uint, item domain.ExpenseItem) (*domain.ExpenseItem, error) {
+	if err := s.checkOwner(ctx, user, claimID); err != nil {
+		return nil, err
+	}
+	if err := s.checkCategory(ctx, item.CategoryID); err != nil {
+		return nil, err
+	}
+	item.ID = itemID
+	item.ClaimID = claimID
+	if err := s.claims.UpdateItem(ctx, &item); err != nil {
+		return nil, err
+	}
+
+	return &item, nil
+}
+
+func (s *ClaimService) DeleteItem(ctx context.Context, user domain.User, claimID, itemID uint) error {
+	if err := s.checkOwner(ctx, user, claimID); err != nil {
+		return err
+	}
+	return s.claims.DeleteItem(ctx, claimID, itemID)
+}
+
+func (s *ClaimService) Delete(ctx context.Context, user domain.User, claimID uint) error {
+	if err := s.checkOwner(ctx, user, claimID); err != nil {
+		return err
+	}
+	return s.claims.Delete(ctx, claimID)
+}
+
+// ทำหน้าที่อะไร
 func canView(user domain.User, claim domain.ExpenseClaim) bool {
 	switch {
-	case claim.OwnerID == user.ID:
+	case claim.OwnerID == user.ID: //เป็น เจ้าของใบเบิกเอง → ดูได้เสมอ (ไม่ว่าจะเป็น role ไหน)
 		return true
-	case user.Role == domain.RoleFinance:
+	case user.Role == domain.RoleFinance: //เป็น ฝ่ายการเงิน (finance) → ดูใบเบิกได้ ทุกใบ ในระบบ
 		return true
 	case user.Role == domain.RoleManager:
 		return claim.Owner != nil && claim.Owner.ManagerID != nil && *claim.Owner.ManagerID == user.ID

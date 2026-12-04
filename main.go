@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover" //
 	"github.com/joho/godotenv"
+	"github.com/shopspring/decimal"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -48,7 +49,7 @@ func main() {
 		log.Fatalf("connect database: %v", err)
 	}
 
-	if err := db.AutoMigrate(&domain.User{}, &domain.Category{}); err != nil {
+	if err := db.AutoMigrate(&domain.User{}, &domain.Category{}, &domain.ExpenseClaim{}, &domain.ExpenseItem{}); err != nil {
 		log.Fatalf("auto migrate: %v", err)
 	}
 
@@ -56,17 +57,22 @@ func main() {
 
 	userRepo := repository.NewUserRepository(db)
 	if err := userRepo.Seed(ctx, seedUsers); err != nil {
-		log.Fatalf("seed users: %V", err)
+		log.Fatalf("seed users: %v", err)
 	}
 	userSvc := service.NewUserService(userRepo)
 
 	categoryRepo := repository.NewCategoryRepository(db)
-	// seed := []domain.Category{{Name: "ค่าเดินทาง"}, {Name: "ค่าอาหาร"}, {Name: "ค่าที่พัก"}}
 	if err := categoryRepo.Seed(context.Background(), seedCategory); err != nil {
 		log.Fatalf("seed categories:%v", err)
 	}
 	categorySvc := service.NewCategoryService(categoryRepo)
 	categoryHandler := handler.NewCategoryHandler(categorySvc)
+
+	claimRepo := repository.NewClaimRepository(db)
+	claimSvc := service.NewClaimService(claimRepo, categoryRepo)
+	claimHandler := handler.NewClaimHandler(claimSvc)
+
+	decimal.MarshalJSONWithoutQuotes = true
 
 	// บอก Fiber ว่าเวลามี error ให้ใช้ฟังก์ชันของเราแทนตัวเริ่มต้น
 	app := fiber.New(fiber.Config{ErrorHandler: handler.ErrorHandler})
@@ -78,6 +84,13 @@ func main() {
 	api.Get("/categories", categoryHandler.List)
 
 	api.Get("/me", handler.Me)
+
+	api.Post("/claims", claimHandler.Create)
+	api.Get("/claims/:id", claimHandler.Get)
+	api.Post("/claims/:id/items", claimHandler.AddItem)
+	api.Put("/claims/:id/items/:itemId", claimHandler.UpdateItem)
+	api.Delete("/claims/:id/items/:itemId", claimHandler.DeleteItem)
+	api.Delete("/claims/:id", claimHandler.Delete)
 
 	log.Fatal(app.Listen(":8080"))
 }
