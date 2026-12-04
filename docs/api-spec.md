@@ -45,7 +45,6 @@
 | `METHOD_NOT_ALLOWED` | 405 | path ถูกต้องแต่ใช้ HTTP method ไม่รองรับ | Fiber |
 | `INVALID_STATUS` | 409 | สถานะใบเบิกไม่อนุญาตให้ทำรายการนี้ (เช่น แก้ใบที่ส่งแล้ว, อนุมัติซ้ำ) | service |
 | `EMPTY_CLAIM` | 409 | ส่งใบเบิกที่ยังไม่มีรายการค่าใช้จ่าย | service |
-<!-- | `NO_MANAGER` | 409 | เจ้าของใบเบิกไม่มีหัวหน้าสำหรับอนุมัติขั้นแรก | service | -->
 | `REQUEST_ERROR` | อื่น ๆ | error อื่น ๆ จาก framework (เช่น body ใหญ่เกินกำหนด) | Fiber |
 | `INTERNAL_ERROR` | 500 | เกิดข้อผิดพลาดภายในระบบ | ระบบ / ErrorHandler |
 ## 4.3 รายการ endpoint
