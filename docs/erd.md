@@ -200,7 +200,7 @@ stateDiagram-v2
 | หัวหน้าอนุมัติได้เฉพาะใบของลูกทีมตัวเอง | `owner.manager_id = actor.id` |
 | ขั้น finance ต้องเป็น role finance | `actor.role = 'finance'` |
 | ยอด > 5,000 ต้องผ่าน finance | เลือก to_status ตอน manager approve |
-| เปลี่ยนสถานะได้เฉพาะตามแผนภาพ 2.6 | `UPDATE ... WHERE id = ? AND status = ?` |
+| เปลี่ยนสถานะได้เฉพาะตามแผนภาพ 2.6 | ล็อกใบด้วย `SELECT ... FOR UPDATE` แล้วตรวจสถานะ (database.md ข้อ 4.3) |
 | ส่งได้เมื่อมีรายการ ≥ 1 | นับ items ก่อน submit |
 | ส่งได้เมื่อเจ้าของใบมีหัวหน้า (ไม่อย่างนั้นไม่มีใครอนุมัติขั้นแรกได้) | `owner.manager_id IS NOT NULL` ก่อน submit |
 | `manager_id` ต้องชี้ไปคนที่ role = manager | ตรวจตอน seed (CHECK ข้ามแถวไม่ได้) |
