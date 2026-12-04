@@ -1,6 +1,8 @@
 package domain
 
-import "context"
+import (
+	"context"
+)
 
 type CategoryRepository interface {
 	List(ctx context.Context) ([]Category, error)
@@ -20,4 +22,6 @@ type ClaimRepository interface {
 	UpdateItem(ctx context.Context, item *ExpenseItem) error
 	DeleteItem(ctx context.Context, claimID, itemID uint) error
 	Delete(ctx context.Context, claimID uint) error
+	ChangeStatus(ctx context.Context, claimID uint, decide func(claim *ExpenseClaim) (*ExpenseAction, error)) error
+	ListActions(ctx context.Context, claimID uint) ([]ExpenseAction, error)
 }

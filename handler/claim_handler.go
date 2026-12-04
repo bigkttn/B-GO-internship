@@ -146,3 +146,54 @@ func (h *ClaimHandler) Delete(c fiber.Ctx) error {
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
+
+type actionRequest struct {
+	Reason string `json:"reason"`
+}
+
+func (h *ClaimHandler) Submit(c fiber.Ctx) error  { return h.act(c, domain.ActionSubmit) }
+func (h *ClaimHandler) Approve(c fiber.Ctx) error { return h.act(c, domain.ActionApprove) }
+func (h *ClaimHandler) Reject(c fiber.Ctx) error  { return h.act(c, domain.ActionReject) }
+func (h *ClaimHandler) Return(c fiber.Ctx) error  { return h.act(c, domain.ActionReturn) }
+
+func (h *ClaimHandler) act(c fiber.Ctx, action string) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	var req actionRequest
+	if len(c.Body()) > 0 {
+		if err := c.Bind().Body(&req); err != nil {
+			return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
+		}
+	}
+	reason := strings.TrimSpace(req.Reason)
+	needReason := action == domain.ActionReject || action == domain.ActionReturn
+	if needReason && reason == "" {
+		return writeValidationError(c, "reason ต้องระบุเมื่อปฏิเสธหรือส่งกลับ")
+	}
+	if utf8.RuneCountInString(reason) > 1000 {
+		return writeValidationError(c, "reason ต้องไม่เกิน 1000 ตัวอักษร")
+	}
+	var reasonPtr *string
+	if reason != "" {
+		reasonPtr = &reason
+	}
+	claim, err := h.svc.Act(c.Context(), currentUser(c), id, action, reasonPtr)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(claim)
+}
+
+func (h *ClaimHandler) ListActions(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	actions, err := h.svc.ListActions(c.Context(), currentUser(c), id)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(actions)
+}

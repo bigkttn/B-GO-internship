@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"expenseapp/domain"
 )
@@ -121,4 +122,80 @@ func canView(user domain.User, claim domain.ExpenseClaim) bool {
 		return false
 	}
 
+}
+
+// Act ทำ action (submit/approve/reject/return) กับใบเบิก แล้วคืนใบที่อัปเดตแล้ว
+// reason เป็น nil ได้ (handler ตรวจแล้วว่า reject/return ต้องมี)
+func (s *ClaimService) Act(ctx context.Context, user domain.User, claimID uint, action string, reason *string) (*domain.ExpenseClaim, error) {
+	err := s.claims.ChangeStatus(ctx, claimID, func(claim *domain.ExpenseClaim) (*domain.ExpenseAction, error) {
+		to, err := nextStatus(user, *claim, action)
+		if err != nil {
+			return nil, err
+		}
+		history := &domain.ExpenseAction{
+			ClaimID:    claim.ID,
+			ActorID:    user.ID,
+			Action:     action,
+			FromStatus: claim.Status,
+			ToStatus:   to,
+			Reason:     reason,
+		}
+		claim.Status = history.ToStatus
+		if action == domain.ActionSubmit {
+			now := time.Now()
+			claim.SubmittedAt = &now
+		}
+		return history, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.claims.FindByID(ctx, claimID)
+}
+
+func nextStatus(user domain.User, claim domain.ExpenseClaim, action string) (string, error) {
+	if action == domain.ActionSubmit {
+		if claim.OwnerID != user.ID {
+			return "", domain.ErrForbidden
+		}
+		if !claim.Editable() {
+			return "", domain.ErrInvalidStatus
+		}
+		if len(claim.Items) == 0 {
+			return "", domain.ErrEmptyClaim
+		}
+		return domain.StatusPendingManager, nil
+	}
+
+	if claim.OwnerID == user.ID {
+		return "", domain.ErrSelfApproval
+	}
+	isManager := user.Role == domain.RoleManager && claim.Owner != nil && claim.Owner.ManagerID != nil && *claim.Owner.ManagerID == user.ID
+	isFinance := user.Role == domain.RoleFinance
+	if !isManager && !isFinance {
+		return "", domain.ErrForbidden
+	}
+	myTurn := (claim.Status == domain.StatusPendingManager && isManager) || (claim.Status == domain.StatusPendingFinance && isFinance)
+	if !myTurn {
+		return "", domain.ErrInvalidStatus
+	}
+
+	switch action {
+	case domain.ActionReject:
+		return domain.StatusRejected, nil
+	case domain.ActionReturn:
+		return domain.StatusReturned, nil
+	}
+
+	if claim.Status == domain.StatusPendingManager && claim.TotalAmount.GreaterThan(domain.FinanceThreshold) {
+		return domain.StatusPendingFinance, nil
+	}
+	return domain.StatusApproved, nil
+}
+
+func (s *ClaimService) ListActions(ctx context.Context, user domain.User, claimID uint) ([]domain.ExpenseAction, error) {
+	if _, err := s.Get(ctx, user, claimID); err != nil {
+		return nil, err
+	}
+	return s.claims.ListActions(ctx, claimID)
 }

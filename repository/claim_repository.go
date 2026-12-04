@@ -125,3 +125,43 @@ func (r *claimRepository) Delete(ctx context.Context, claimID uint) error {
 		return tx.Delete(&domain.ExpenseClaim{}, claimID).Error
 	})
 }
+
+// ChangeStatus ล็อกใบ → ให้ decide (กฎใน service) ตัดสินและแก้ใบในหน่วยความจำ
+// → บันทึกสถานะใหม่ + เพิ่มประวัติ ทั้งหมดใน transaction เดียว
+func (r *claimRepository) ChangeStatus(ctx context.Context, claimID uint, decide func(claim *domain.ExpenseClaim) (*domain.ExpenseAction, error)) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// ล็อกแถวใบก่อน: request อื่นที่จะแก้ใบนี้ (approve ซ้ำ, เพิ่ม/ลบรายการ) ต้องรอจนเรา commit
+		var claim domain.ExpenseClaim
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&claim, claimID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return domain.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// โหลด Owner และ Items หลังได้ล็อกแล้ว ข้อมูลที่ decide เห็นจึงเป็นค่าล่าสุด
+		if err := tx.Preload("Owner").Preload("Items").First(&claim, claimID).Error; err != nil {
+			return err
+		}
+
+		action, err := decide(&claim)
+		if err != nil {
+			return err
+		}
+
+		err = tx.Model(&domain.ExpenseClaim{}).Where("id = ?", claimID).
+			Updates(map[string]any{"status": claim.Status, "submitted_at": claim.SubmittedAt}).Error
+		if err != nil {
+			return err
+		}
+		return tx.Create(action).Error
+
+	})
+}
+
+// ListActions implements [domain.ClaimRepository].
+func (r *claimRepository) ListActions(ctx context.Context, claimID uint) ([]domain.ExpenseAction, error) {
+	actions := []domain.ExpenseAction{}
+	err := r.db.WithContext(ctx).Where("claim_id = ?", claimID).Order("created_at, id").Find(&actions).Error
+	return actions, err
+}

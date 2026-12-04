@@ -64,3 +64,5 @@ func (d *Date) Scan(v any) error {
 	d.Time = t
 	return nil
 }
+
+var FinanceThreshold = decimal.NewFromInt(5000)

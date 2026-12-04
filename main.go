@@ -49,18 +49,20 @@ func main() {
 		log.Fatalf("connect database: %v", err)
 	}
 
-	if err := db.AutoMigrate(&domain.User{}, &domain.Category{}, &domain.ExpenseClaim{}, &domain.ExpenseItem{}); err != nil {
+	if err := db.AutoMigrate(&domain.User{}, &domain.Category{}, &domain.ExpenseClaim{}, &domain.ExpenseItem{}, &domain.ExpenseAction{}); err != nil {
 		log.Fatalf("auto migrate: %v", err)
 	}
 
 	ctx := context.Background()
 
+	//user
 	userRepo := repository.NewUserRepository(db)
 	if err := userRepo.Seed(ctx, seedUsers); err != nil {
 		log.Fatalf("seed users: %v", err)
 	}
 	userSvc := service.NewUserService(userRepo)
 
+	//หมวดหมู่ของ item
 	categoryRepo := repository.NewCategoryRepository(db)
 	if err := categoryRepo.Seed(context.Background(), seedCategory); err != nil {
 		log.Fatalf("seed categories:%v", err)
@@ -68,9 +70,15 @@ func main() {
 	categorySvc := service.NewCategoryService(categoryRepo)
 	categoryHandler := handler.NewCategoryHandler(categorySvc)
 
+	//การสร้างใบเบิกกับ item
 	claimRepo := repository.NewClaimRepository(db)
 	claimSvc := service.NewClaimService(claimRepo, categoryRepo)
 	claimHandler := handler.NewClaimHandler(claimSvc)
+
+	//ประวัติ
+	if err := seedClaimData(ctx, db); err != nil {
+		log.Fatalf("seed claims: %v", err)
+	}
 
 	decimal.MarshalJSONWithoutQuotes = true
 
@@ -91,6 +99,12 @@ func main() {
 	api.Put("/claims/:id/items/:itemId", claimHandler.UpdateItem)
 	api.Delete("/claims/:id/items/:itemId", claimHandler.DeleteItem)
 	api.Delete("/claims/:id", claimHandler.Delete)
+
+	api.Post("/claims/:id/submit", claimHandler.Submit)
+	api.Post("/claims/:id/approve", claimHandler.Approve)
+	api.Post("/claims/:id/reject", claimHandler.Reject)
+	api.Post("/claims/:id/return", claimHandler.Return)
+	api.Get("/claims/:id/actions", claimHandler.ListActions)
 
 	log.Fatal(app.Listen(":8080"))
 }
