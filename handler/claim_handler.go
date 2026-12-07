@@ -12,9 +12,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// numeric(12,2) เก็บได้สูงสุด 9,999,999,999.99
-var maxAmount = decimal.RequireFromString("9999999999.99")
-
 type ClaimHandler struct {
 	svc *service.ClaimService
 }
@@ -82,7 +79,7 @@ func (r itemRequest) toItem() (domain.ExpenseItem, string) {
 	if !r.Amount.Equal(r.Amount.Round(2)) {
 		return domain.ExpenseItem{}, "amount มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง"
 	}
-	if r.Amount.GreaterThan(maxAmount) {
+	if r.Amount.GreaterThan(domain.MaxAmount) {
 		return domain.ExpenseItem{}, "amount ต้องไม่เกิน 9999999999.99"
 	}
 	date, err := time.Parse(time.DateOnly, r.ExpenseDate)

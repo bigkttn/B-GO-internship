@@ -5,6 +5,7 @@ import (
 	"errors"
 	"expenseapp/domain"
 
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -68,7 +69,18 @@ func lockEditableClaim(tx *gorm.DB, claimID uint) error {
 }
 
 func recalcTotal(tx *gorm.DB, claimID uint) error {
-	sum := tx.Model(&domain.ExpenseItem{}).Select("COALESCE(SUM(amount),0)").Where("claim_id = ?", claimID)
+	// sum := tx.Model(&domain.ExpenseItem{}).Select("COALESCE(SUM(amount),0)").Where("claim_id = ?", claimID)
+	// return tx.Model(&domain.ExpenseClaim{}).Where("id = ?", claimID).Update("total_amount", sum).Error
+	var sum decimal.Decimal
+	err := tx.Model(&domain.ExpenseItem{}).
+		Select("COALESCE(SUM(amount),0)").
+		Where("claim_id = ?", claimID).Row().Scan(&sum)
+	if err != nil {
+		return err
+	}
+	if sum.GreaterThan(domain.MaxAmount) {
+		return domain.ErrTotalTooLarge
+	}
 	return tx.Model(&domain.ExpenseClaim{}).Where("id = ?", claimID).Update("total_amount", sum).Error
 }
 

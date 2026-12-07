@@ -42,6 +42,8 @@ func writeServiceError(c fiber.Ctx, err error) error {
 		return writeError(c, fiber.StatusConflict, "EMPTY_CLAIM", "ใบเบิกต้องมีอย่างน้อย 1 รายการก่อนส่ง")
 	case errors.Is(err, domain.ErrCategoryNotFound):
 		return writeError(c, fiber.StatusNotFound, "CATEGORY_NOT_FOUND", "ไม่พบหมวดค่าใช้จ่ายที่ระบุ")
+	case errors.Is(err, domain.ErrTotalTooLarge):
+		return writeError(c, fiber.StatusConflict, "TOTAL_TOO_LARGE", "ยอดรวมของใบเบิกต้องไม่เกิน 9999999999.99")
 	default: //error ที่ไม่รู้จัก เช่น DB ล่ม ไม่ควรเดาว่าเป็น 4xx ให้ส่งต่อไปเป็น 500
 		return err
 	}

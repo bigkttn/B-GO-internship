@@ -9,4 +9,5 @@ var (
 	ErrInvalidStatus    = errors.New("claim status does not allow this action")
 	ErrEmptyClaim       = errors.New("claim has no items")
 	ErrCategoryNotFound = errors.New("category not found")
+	ErrTotalTooLarge    = errors.New("claim total exceeds limit")
 )

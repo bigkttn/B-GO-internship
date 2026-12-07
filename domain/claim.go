@@ -66,3 +66,4 @@ func (d *Date) Scan(v any) error {
 }
 
 var FinanceThreshold = decimal.NewFromInt(5000)
+var MaxAmount = decimal.RequireFromString("9999999999.99")
