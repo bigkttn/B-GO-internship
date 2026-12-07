@@ -202,8 +202,8 @@ stateDiagram-v2
 | ยอด > 5,000 ต้องผ่าน finance | เลือก to_status ตอน manager approve |
 | เปลี่ยนสถานะได้เฉพาะตามแผนภาพ 2.6 | ล็อกใบด้วย `SELECT ... FOR UPDATE` แล้วตรวจสถานะ (database.md ข้อ 4.3) |
 | ส่งได้เมื่อมีรายการ ≥ 1 | นับ items ก่อน submit |
-| ส่งได้เมื่อเจ้าของใบมีหัวหน้า (ไม่อย่างนั้นไม่มีใครอนุมัติขั้นแรกได้) | `owner.manager_id IS NOT NULL` ก่อน submit |
-| `manager_id` ต้องชี้ไปคนที่ role = manager | ตรวจตอน seed (CHECK ข้ามแถวไม่ได้) |
+| เฉพาะ employee สร้างใบได้ (เจ้าของใบจึงมีหัวหน้าเสมอ เพราะ CHECK บังคับว่า employee ต้องมี `manager_id`) | `actor.role = 'employee'` ตอนสร้างใบ |
+| `manager_id` ต้องชี้ไปคนที่ role = manager | ไม่มีโค้ดตรวจ (CHECK ข้ามแถวไม่ได้) อาศัยข้อมูล seed ที่ถูกต้อง เพราะระบบไม่มี API สร้าง user |
 | total_amount = SUM(items.amount) | คำนวณใหม่ใน transaction เดียวกับการแก้ items |
 | เปลี่ยนสถานะ + เพิ่มประวัติ | ทำใน transaction เดียวกัน |
 | employee เห็นของตัวเอง · manager เห็นของลูกทีม · finance เห็นทั้งหมด | เงื่อนไข WHERE ใน query รายการ |
@@ -293,4 +293,4 @@ Ref: expense_actions.actor_id > users.id [delete: restrict]
 - **ลบใบ = ลบจริง** (CASCADE ลบ items และประวัติ) ทำได้เฉพาะ draft/returned
   ถ้าอยากเก็บประวัติของใบ returned ที่ถูกลบ ให้เปลี่ยนเป็น soft delete (`deleted_at`)
 - **ประวัติเก็บแค่ 4 action** (submit/approve/reject/return) ถ้าอยากเก็บการสร้าง/แก้ไขด้วย ให้เพิ่ม `create`, `update` ใน CHECK
-- **ใครอนุมัติใบของ manager / finance:** หัวหน้าของคนนั้น (`manager_id`) และขั้น finance ต้องเป็น finance คนอื่นที่ไม่ใช่เจ้าของใบ → **seed ต้องมี finance อย่างน้อย 2 คน** และ manager/finance ที่จะส่งใบเบิกต้องมี `manager_id`
+- **เฉพาะ employee สร้างใบเบิกได้** เพราะโจทย์กำหนดว่าพนักงานเป็นคนสร้างใบ และ manager/finance ใน seed ไม่มีหัวหน้าที่จะอนุมัติขั้นแรกให้
