@@ -76,7 +76,10 @@ func main() {
 	claimHandler := handler.NewClaimHandler(claimSvc)
 
 	//ประวัติ
-	if err := seedClaimData(ctx, db); err != nil {
+	err = repository.SeedClaimsOnce(ctx, db, func(claims domain.ClaimRepository, categories domain.CategoryRepository) error {
+		return seedClaimData(ctx, service.NewClaimService(claims, categories))
+	})
+	if err != nil {
 		log.Fatalf("seed claims: %v", err)
 	}
 

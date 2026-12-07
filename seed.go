@@ -5,11 +5,9 @@ import (
 	"time"
 
 	"expenseapp/domain"
-	"expenseapp/repository"
 	"expenseapp/service"
 
 	"github.com/shopspring/decimal"
-	"gorm.io/gorm"
 )
 
 type seedItem struct {
@@ -51,49 +49,38 @@ var seedClaims = []seedClaim{
 
 // seedClaimData สร้างใบตัวอย่างผ่าน service จริง ประวัติและยอดรวมจึงถูกตามกฎเสมอ
 // ทำใน transaction เดียว: พังกลางทาง = ไม่มีอะไรถูกบันทึก
-func seedClaimData(ctx context.Context, db *gorm.DB) error {
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var n int64
-		if err := tx.Model(&domain.ExpenseClaim{}).Count(&n).Error; err != nil {
+func seedClaimData(ctx context.Context, svc *service.ClaimService) error {
+	users := map[uint]domain.User{}
+	for _, u := range seedUsers {
+		users[u.ID] = u
+	}
+
+	for _, sc := range seedClaims {
+		claim, err := svc.Create(ctx, users[sc.ownerID])
+		if err != nil {
 			return err
 		}
-		if n > 0 {
-			return nil // shortcut: seed เฉพาะตอนตารางว่าง ถ้าอยาก seed ใหม่ให้ล้างฐานข้อมูลก่อน
-		}
-
-		svc := service.NewClaimService(repository.NewClaimRepository(tx), repository.NewCategoryRepository(tx))
-		users := map[uint]domain.User{}
-		for _, u := range seedUsers {
-			users[u.ID] = u
-		}
-
-		for _, sc := range seedClaims {
-			claim, err := svc.Create(ctx, users[sc.ownerID])
-			if err != nil {
+		for _, it := range sc.items {
+			item := domain.ExpenseItem{
+				CategoryID:  it.categoryID,
+				Amount:      decimal.RequireFromString(it.amount),
+				ExpenseDate: domain.Date{Time: time.Date(2026, 12, it.day, 0, 0, 0, 0, time.UTC)},
+				Description: it.desc,
+			}
+			if _, err := svc.AddItem(ctx, users[sc.ownerID], claim.ID, item); err != nil {
 				return err
 			}
-			for _, it := range sc.items {
-				item := domain.ExpenseItem{
-					CategoryID:  it.categoryID,
-					Amount:      decimal.RequireFromString(it.amount),
-					ExpenseDate: domain.Date{Time: time.Date(2026, 12, it.day, 0, 0, 0, 0, time.UTC)},
-					Description: it.desc,
-				}
-				if _, err := svc.AddItem(ctx, users[sc.ownerID], claim.ID, item); err != nil {
-					return err
-				}
-			}
-			for _, st := range sc.steps {
-				var reason *string
-				if st.reason != "" {
-					reason = &st.reason
-				}
-				if _, err := svc.Act(ctx, users[st.actorID], claim.ID, st.action, reason); err != nil {
-					return err
-				}
-			}
-
 		}
-		return nil
-	})
+		for _, st := range sc.steps {
+			var reason *string
+			if st.reason != "" {
+				reason = &st.reason
+			}
+			if _, err := svc.Act(ctx, users[st.actorID], claim.ID, st.action, reason); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+
 }
