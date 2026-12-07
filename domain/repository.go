@@ -24,4 +24,5 @@ type ClaimRepository interface {
 	Delete(ctx context.Context, claimID uint) error
 	ChangeStatus(ctx context.Context, claimID uint, decide func(claim *ExpenseClaim) (*ExpenseAction, error)) error
 	ListActions(ctx context.Context, claimID uint) ([]ExpenseAction, error)
+	List(ctx context.Context, f ClaimFilter) ([]ExpenseClaim, int64, error)
 }

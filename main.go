@@ -108,6 +108,7 @@ func main() {
 	api.Post("/claims/:id/reject", claimHandler.Reject)
 	api.Post("/claims/:id/return", claimHandler.Return)
 	api.Get("/claims/:id/actions", claimHandler.ListActions)
+	api.Get("/claims", claimHandler.List)
 
 	log.Fatal(app.Listen(":8080"))
 }

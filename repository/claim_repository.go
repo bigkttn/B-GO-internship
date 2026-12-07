@@ -177,3 +177,27 @@ func (r *claimRepository) ListActions(ctx context.Context, claimID uint) ([]doma
 	err := r.db.WithContext(ctx).Where("claim_id = ?", claimID).Order("created_at, id").Find(&actions).Error
 	return actions, err
 }
+
+// List implements [domain.ClaimRepository].
+func (r *claimRepository) List(ctx context.Context, f domain.ClaimFilter) ([]domain.ExpenseClaim, int64, error) {
+	q := r.db.WithContext(ctx).Model(&domain.ExpenseClaim{})
+	if f.OwnerID != 0 {
+		q = q.Where("owner_id = ?", f.OwnerID)
+	}
+	if f.ManagerID != 0 {
+		team := r.db.WithContext(ctx).Model(&domain.User{}).Select("id").Where("manager_id = ?", f.ManagerID)
+		q = q.Where("owner_id IN (?)", team)
+	}
+	if f.Status != "" {
+		q = q.Where("status = ?", f.Status)
+	}
+	q = q.Session(&gorm.Session{}) // ใช้เงื่อนไขชุดเดียวกันได้ 2 query โดยไม่ปนกัน
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	claims := []domain.ExpenseClaim{}
+	err := q.Preload("Items", func(db *gorm.DB) *gorm.DB { return db.Order("id") }).
+		Order("id DESC").Limit(f.Limit).Offset(f.Offset).Find(&claims).Error
+	return claims, total, err
+}

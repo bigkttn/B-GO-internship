@@ -67,3 +67,16 @@ func (d *Date) Scan(v any) error {
 
 var FinanceThreshold = decimal.NewFromInt(5000)
 var MaxAmount = decimal.RequireFromString("9999999999.99")
+
+// สถานะทั้งหมดที่มีในระบบ ใช้ตรวจค่าที่ client ส่งมากรอง
+var Statuses = []string{
+	StatusDraft, StatusPendingManager, StatusPendingFinance, StatusApproved, StatusRejected, StatusReturned,
+}
+
+type ClaimFilter struct {
+	OwnerID   uint
+	ManagerID uint
+	Status    string
+	Limit     int
+	Offset    int
+}

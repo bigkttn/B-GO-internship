@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -193,4 +195,37 @@ func (h *ClaimHandler) ListActions(c fiber.Ctx) error {
 		return writeServiceError(c, err)
 	}
 	return c.JSON(actions)
+}
+
+const maxPage = 1_000_000 // กัน (page-1)*page_size ล้นจนติดลบ
+
+// queryInt อ่านตัวเลขจาก query string: ไม่ส่งมา = def, ไม่ใช่ตัวเลขหรือไม่อยู่ใน 1-max = false
+func queryInt(c fiber.Ctx, name string, def, max int) (int, bool) {
+	raw := c.Query(name)
+	if raw == "" {
+		return def, true
+	}
+	n, err := strconv.Atoi(raw)
+	return n, err == nil && n >= 1 && n <= max
+}
+
+func (h *ClaimHandler) List(c fiber.Ctx) error {
+	page, ok := queryInt(c, "page", 1, maxPage)
+	if !ok {
+		return writeValidationError(c, "page ต้องเป็นตัวเลข 1-1000000")
+	}
+	pageSize, ok := queryInt(c, "page_size", 20, 100)
+	if !ok {
+		return writeValidationError(c, "page_size ต้องเป็นตัวเลข 1-100")
+	}
+	status := c.Query("status")
+	if status != "" && !slices.Contains(domain.Statuses, status) {
+		return writeValidationError(c, "status ต้องเป็นหนึ่งใน "+strings.Join(domain.Statuses, ", "))
+	}
+	claims, total, err := h.svc.List(c.Context(), currentUser(c), status, page, pageSize)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(fiber.Map{"data": claims, "page": page, "page_size": pageSize, "total": total})
+
 }

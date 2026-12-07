@@ -199,3 +199,19 @@ func (s *ClaimService) ListActions(ctx context.Context, user domain.User, claimI
 	}
 	return s.claims.ListActions(ctx, claimID)
 }
+
+// List คืนใบที่ user มีสิทธิ์เห็น ตามกฎเดียวกับ canView
+func (s *ClaimService) List(ctx context.Context, user domain.User, status string, page, pageSize int) ([]domain.ExpenseClaim, int64, error) {
+	f := domain.ClaimFilter{Status: status, Limit: pageSize, Offset: (page - 1) * pageSize}
+	switch user.Role {
+	case domain.RoleEmployee:
+		f.OwnerID = user.ID
+	case domain.RoleManager:
+		f.ManagerID = user.ID
+	case domain.RoleFinance:
+		// เห็นทุกใบ ไม่ต้องกรองเจ้าของ
+	default:
+		return nil, 0, domain.ErrForbidden // role ที่ไม่รู้จักต้องไม่เห็นอะไรเลย
+	}
+	return s.claims.List(ctx, f)
+}
