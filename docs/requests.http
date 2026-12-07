@@ -114,15 +114,15 @@ X-User-ID: 2
 DELETE {{host}}/claims/4
 X-User-ID: 1
 
-###1	หัวหน้าอนุมัติใบ 2	200, สถานะ approved
+### POST /claims/:id/approve หัวหน้าอนุมัติ → 200
 POST {{host}}/claims/2/approve
 X-User-ID: 3
 
-###2	เจ้าของอนุมัติใบ 2 ของตัวเอง	403 SELF_APPROVAL
+### POST /claims/:id/approve อนุมัติใบตัวเอง → 403 SELF_APPROVAL
 POST {{host}}/claims/2/approve
 X-User-ID: 1
 
-### 3	ปฏิเสธใบ 3 พร้อม reason	200, สถานะ rejected
+### POST /claims/:id/reject finance ปฏิเสธ → 200
 POST {{host}}/claims/3/reject
 X-User-ID: 5
 Content-Type: application/json
@@ -131,7 +131,7 @@ Content-Type: application/json
     "reason":"ขาดใบเสร็จ"
 }
 
-###4	ปฏิเสธใบ 3 โดยไม่ส่ง reason	400 VALIDATION_ERROR
+### POST /claims/:id/reject reason ว่าง → 400 VALIDATION_ERROR
 POST {{host}}/claims/3/reject
 X-User-ID: 5
 Content-Type: application/json
@@ -139,7 +139,7 @@ Content-Type: application/json
 {
     "reason":""
 }
-### 5	หัวหน้าส่งกลับใบ 6 พร้อม reason	200, สถานะ returned
+### POST /claims/:id/return หัวหน้าส่งกลับ → 200
 POST {{host}}/claims/6/return
 X-User-ID: 3
 Content-Type: application/json
@@ -148,7 +148,7 @@ Content-Type: application/json
     "reason":"ขาดใบเสร็จ"
 }
 
-###6	หัวหน้าส่งกลับใบ 4 พร้อม reason	409 INVALID_STATUS
+### POST /claims/:id/return ใบอนุมัติแล้ว → 409 INVALID_STATUS
 POST {{host}}/claims/4/return
 X-User-ID: 3
 Content-Type: application/json
@@ -157,10 +157,10 @@ Content-Type: application/json
     "reason":"ขาดใบเสร็จ"
 }
 
-###7	เจ้าของดูประวัติใบ 7	200
+### GET /claims/:id/actions → 200
 GET {{host}}/claims/7/actions
 X-User-ID: 2
 
-###8	ดูประวัติใบ 999	404 NOT_FOUND
+### GET /claims/:id/actions ไม่มีใบนี้ → 404 NOT_FOUND
 GET {{host}}/claims/999/actions
 X-User-ID: 2
