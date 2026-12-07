@@ -20,7 +20,7 @@
 - **4.1.6 Pagination:** ใช้กับทุก endpoint ที่คืนรายการแบบแบ่งหน้า
 
   ```
-  Query:    page       integer  optional, ค่าเริ่มต้น 1, ต้อง >= 1
+  Query:    page       integer  optional, ค่าเริ่มต้น 1, ต้องอยู่ระหว่าง 1–1000000
             page_size  integer  optional, ค่าเริ่มต้น 20, ต้องอยู่ระหว่าง 1–100
   Response: { "data": [...], "page": 1, "page_size": 20, "total": 135 }
   ```
@@ -29,7 +29,8 @@
   - ถ้า `page` หรือ `page_size` ไม่ใช่ตัวเลขหรือเกินช่วง จะได้ `400 VALIDATION_ERROR`
 - **4.1.7 จำนวนเงิน** (`amount`, `total_amount`)
   - เป็นตัวเลข JSON (ไม่ใส่เครื่องหมายคำพูด) ทศนิยมไม่เกิน 2 ตำแหน่ง เช่น `1500.5`
-  - ช่วงที่รับได้ 0.01 – 9999999999.99 (เก็บใน DB เป็น `numeric(12,2)`)
+  - `amount` ต่อรายการ 0.01 – 9999999999.99 (เก็บใน DB เป็น `numeric(12,2)`)
+  - ยอดรวมของใบเกินเพดานนี้ไม่ได้เช่นกัน จะได้ `409 TOTAL_TOO_LARGE`
   - ระบบตัด 0 ท้ายทศนิยมตอนส่งออก เช่น เก็บ `1500.50` จะตอบกลับเป็น `1500.5`
 
 ## 4.2 ตาราง Error Code
@@ -45,6 +46,7 @@
 | `METHOD_NOT_ALLOWED` | 405 | path ถูกต้องแต่ใช้ HTTP method ไม่รองรับ | Fiber |
 | `INVALID_STATUS` | 409 | สถานะใบเบิกไม่อนุญาตให้ทำรายการนี้ (เช่น แก้ใบที่ส่งแล้ว, อนุมัติซ้ำ) | service |
 | `EMPTY_CLAIM` | 409 | ส่งใบเบิกที่ยังไม่มีรายการค่าใช้จ่าย | service |
+| `TOTAL_TOO_LARGE` | 409 | เพิ่มหรือแก้รายการแล้วยอดรวมของใบเกิน 9999999999.99 | repository |
 | `REQUEST_ERROR` | อื่น ๆ | error อื่น ๆ จาก framework (เช่น body ใหญ่เกินกำหนด) | Fiber |
 | `INTERNAL_ERROR` | 500 | เกิดข้อผิดพลาดภายในระบบ | ระบบ / ErrorHandler |
 ## 4.3 รายการ endpoint
@@ -103,6 +105,43 @@ Errors:
 403 FORBIDDEN          ผู้เรียกไม่ใช่ employee
 ```
 
+### GET /api/v1/claims
+
+```
+GET /api/v1/claims
+ดูรายการใบเบิกที่ผู้เรียกมีสิทธิ์เห็น พร้อมรายการค่าใช้จ่ายในแต่ละใบ เรียงจากใบใหม่ไปเก่า (id มากไปน้อย)
+Role: employee เห็นเฉพาะใบของตัวเอง
+      manager เห็นใบของลูกทีมโดยตรง
+      finance เห็นทุกใบ
+
+Headers:  X-User-ID (required)
+Query:
+  status      string   optional, หนึ่งใน draft | pending_manager | pending_finance | approved | rejected | returned
+                       ไม่ส่งหรือเป็นค่าว่าง = ทุกสถานะ
+  page        integer  optional, ค่าเริ่มต้น 1, 1–1000000
+  page_size   integer  optional, ค่าเริ่มต้น 20, 1–100
+
+ตัวอย่าง
+GET /api/v1/claims?status=approved&page=1&page_size=20
+
+200 OK   (ไม่มีใบที่ตรงเงื่อนไข หรือขอหน้าที่เกินหน้าสุดท้าย จะได้ "data": [])
+{ "data": [
+    { "id": 4, "owner_id": 1, "status": "approved", "total_amount": 650,
+      "submitted_at": "2026-12-04T16:50:30+07:00",
+      "created_at": "2026-12-04T16:50:30+07:00", "updated_at": "2026-12-04T16:50:30+07:00",
+      "items": [
+        { "id": 6, "claim_id": 4, "category_id": 2, "amount": 650, "expense_date": "2026-12-04",
+          "description": "ค่าอาหารประชุมทีม",
+          "created_at": "2026-12-04T16:50:30+07:00", "updated_at": "2026-12-04T16:50:30+07:00" }
+      ] }
+  ],
+  "page": 1, "page_size": 20, "total": 1 }
+
+Errors:
+400 VALIDATION_ERROR   status ไม่ใช่ค่าที่กำหนด, page หรือ page_size ไม่ใช่ตัวเลขหรือเกินช่วง
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+```
+
 ### GET /api/v1/claims/:id
 
 ```
@@ -158,6 +197,7 @@ Errors:
 404 NOT_FOUND           ไม่พบใบเบิก
 404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ
 409 INVALID_STATUS      ใบไม่ได้อยู่ในสถานะ draft หรือ returned
+409 TOTAL_TOO_LARGE     เพิ่มรายการแล้วยอดรวมของใบเกิน 9999999999.99
 ```
 
 ### PUT /api/v1/claims/:id/items/:itemId
@@ -185,6 +225,7 @@ Errors:
 404 NOT_FOUND           ไม่พบใบเบิก หรือไม่พบรายการนี้ในใบนี้
 404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ
 409 INVALID_STATUS      ใบไม่ได้อยู่ในสถานะ draft หรือ returned
+409 TOTAL_TOO_LARGE     แก้รายการแล้วยอดรวมของใบเกิน 9999999999.99
 ```
 
 ### DELETE /api/v1/claims/:id/items/:itemId

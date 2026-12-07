@@ -136,7 +136,7 @@
     3.4 expense_items
 
         3.4.1 index claim_id
-            endpoint: GET /api/v1/claims/:id                          ดึงรายการของใบ
+            endpoint: GET /api/v1/claims, GET /api/v1/claims/:id      ดึงรายการของใบ
                       POST /api/v1/claims/:id/items                  คำนวณยอดรวมใหม่ (SUM)
                       PUT/DELETE /api/v1/claims/:id/items/:itemId    คำนวณยอดรวมใหม่ (SUM)
                       POST /api/v1/claims/:id/submit                 นับว่ามีรายการอย่างน้อย 1
@@ -176,8 +176,12 @@
         วิธีแก้:
             - ทำใน transaction เดียว (repository: AddItem, UpdateItem, DeleteItem)
             - ล็อกแถวใบด้วย SELECT ... FOR UPDATE ก่อน (lockEditableClaim)
-            - คำนวณยอดใหม่จากฐานข้อมูลทุกครั้ง: UPDATE expense_claims SET total_amount =
-              (SELECT COALESCE(SUM(amount), 0) FROM expense_items WHERE claim_id = ?)
+            - ระหว่างที่ถือล็อก คำนวณยอดใหม่จากฐานข้อมูลทุกครั้ง (recalcTotal):
+              1) SELECT COALESCE(SUM(amount), 0) FROM expense_items WHERE claim_id = ?
+              2) ตรวจว่ายอดไม่เกิน 9,999,999,999.99 (เพดานของ numeric(12,2))
+                 ถ้าเกินตอบ 409 TOTAL_TOO_LARGE และ ROLLBACK รายการที่เพิ่งเพิ่มหรือแก้
+              3) UPDATE expense_claims SET total_amount = ยอดจากข้อ 1
+              อ่านแล้วค่อยเขียนได้อย่างปลอดภัย เพราะคนอื่นแก้รายการในใบนี้ไม่ได้จนกว่าเราจะ commit
               ยอดจึงถูกเสมอแม้ข้อมูลก่อนหน้าเคยผิด
         ทดสอบแล้ว: เพิ่มรายการ 20 request พร้อมกันในใบเดียว ยอดรวมตรงกับผลรวมทุกรายการ
 
