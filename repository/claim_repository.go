@@ -69,8 +69,6 @@ func lockEditableClaim(tx *gorm.DB, claimID uint) error {
 }
 
 func recalcTotal(tx *gorm.DB, claimID uint) error {
-	// sum := tx.Model(&domain.ExpenseItem{}).Select("COALESCE(SUM(amount),0)").Where("claim_id = ?", claimID)
-	// return tx.Model(&domain.ExpenseClaim{}).Where("id = ?", claimID).Update("total_amount", sum).Error
 	var sum decimal.Decimal
 	err := tx.Model(&domain.ExpenseItem{}).
 		Select("COALESCE(SUM(amount),0)").

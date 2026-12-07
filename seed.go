@@ -48,7 +48,6 @@ var seedClaims = []seedClaim{
 }
 
 // seedClaimData สร้างใบตัวอย่างผ่าน service จริง ประวัติและยอดรวมจึงถูกตามกฎเสมอ
-// ทำใน transaction เดียว: พังกลางทาง = ไม่มีอะไรถูกบันทึก
 func seedClaimData(ctx context.Context, svc *service.ClaimService) error {
 	users := map[uint]domain.User{}
 	for _, u := range seedUsers {
