@@ -73,6 +73,7 @@ func TestAct(t *testing.T) {
 		{"หัวหน้าอนุมัติ 5000.01 ต่อ finance", domain.StatusPendingManager, "5000.01", boss, domain.ActionApprove, domain.StatusPendingFinance, nil},
 		{"finance อนุมัติ", domain.StatusPendingFinance, "6000", finance, domain.ActionApprove, domain.StatusApproved, nil},
 		{"หัวหน้าปฏิเสธ", domain.StatusPendingManager, "100", boss, domain.ActionReject, domain.StatusRejected, nil},
+		{"finance ส่งกลับให้แก้", domain.StatusPendingFinance, "6000", finance, domain.ActionReturn, domain.StatusReturned, nil},
 
 		// ไม่มีสิทธิ์ (403)
 		{"คนอื่นส่งใบแทนเจ้าของ", domain.StatusDraft, "100", stranger, domain.ActionSubmit, domain.StatusDraft, domain.ErrForbidden},
@@ -105,6 +106,31 @@ func TestAct(t *testing.T) {
 		}) // ปิด t.Run
 	} // ปิด for
 } // ปิด func TestAct
+
+func TestGetPermission(t *testing.T) {
+	tests := []struct {
+		name    string
+		user    domain.User
+		wantErr error
+	}{
+		{"เจ้าของ", owner, nil},
+		{"หัวหน้าโดยตรง", boss, nil},
+		{"finance", finance, nil},
+		{"พนักงานคนอื่น", stranger, domain.ErrForbidden},
+		{"หัวหน้าทีมอื่น", otherMgr, domain.ErrForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := NewClaimService(&fakeClaimRepo{claim: newClaim(domain.StatusDraft, "100")}, nil)
+
+			_, err := svc.Get(context.Background(), tt.user, 1)
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("error = %v, ต้องการ %v", err, tt.wantErr)
+			}
+		})
+	}
+}
 
 func TestActSubmitEmptyClaim(t *testing.T) {
 	claim := newClaim(domain.StatusDraft, "0")
