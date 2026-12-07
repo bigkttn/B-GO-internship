@@ -229,3 +229,172 @@ Errors:
 404 NOT_FOUND          ไม่พบใบเบิก
 409 INVALID_STATUS     ใบไม่ได้อยู่ในสถานะ draft หรือ returned
 ```
+
+### POST /api/v1/claims/:id/submit
+
+```
+POST /api/v1/claims/:id/submit
+ส่งใบเบิกให้หัวหน้าอนุมัติ ใช้ได้ทั้งส่งครั้งแรกและส่งใหม่หลังถูกส่งกลับ
+Role: เจ้าของใบเท่านั้น, ใบต้องอยู่ในสถานะ draft หรือ returned และมีอย่างน้อย 1 รายการ
+
+Headers:  X-User-ID (required)
+Path:
+  id       integer  required, > 0
+Body:      ไม่ต้องส่งก็ได้
+  reason   string   optional, ไม่เกิน 1000 ตัวอักษร (ตัดช่องว่างหน้า-หลังก่อนนับ) เก็บเป็นหมายเหตุในประวัติ
+
+200 OK   (status เป็น pending_manager, submitted_at เป็นเวลาที่ส่งล่าสุด)
+{ "id": 3, "owner_id": 1, "status": "pending_manager", "total_amount": 1500.5,
+  "submitted_at": "2026-12-03T11:00:15+07:00",
+  "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T11:00:15+07:00",
+  "items": [
+    { "id": 7, "claim_id": 3, "category_id": 1, "amount": 1500.5, "expense_date": "2026-12-01",
+      "description": "ค่าแท็กซี่ไปพบลูกค้า",
+      "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T10:40:02+07:00" }
+  ] }
+
+Errors:
+400 VALIDATION_ERROR   id ผิด, body ไม่ใช่ JSON หรือ reason เกิน 1000 ตัวอักษร
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 FORBIDDEN          ผู้เรียกไม่ใช่เจ้าของใบ
+404 NOT_FOUND          ไม่พบใบเบิก
+409 INVALID_STATUS     ใบไม่ได้อยู่ในสถานะ draft หรือ returned
+409 EMPTY_CLAIM        ใบยังไม่มีรายการค่าใช้จ่าย
+```
+
+### POST /api/v1/claims/:id/approve
+
+```
+POST /api/v1/claims/:id/approve
+อนุมัติใบเบิกในขั้นของตัวเอง
+Role: manager ที่เป็นหัวหน้าของเจ้าของใบ (ใบสถานะ pending_manager)
+      finance ทุกคน (ใบสถานะ pending_finance)
+
+สถานะหลังอนุมัติ:
+  pending_manager, ยอดไม่เกิน 5,000 (รวม 5,000 พอดี)  → approved
+  pending_manager, ยอดเกิน 5,000                     → pending_finance
+  pending_finance                                    → approved
+
+Headers:  X-User-ID (required)
+Path:
+  id       integer  required, > 0
+Body:      ไม่ต้องส่งก็ได้
+  reason   string   optional, ไม่เกิน 1000 ตัวอักษร (ตัดช่องว่างหน้า-หลังก่อนนับ) เก็บเป็นหมายเหตุในประวัติ
+
+200 OK
+{ "id": 3, "owner_id": 1, "status": "approved", "total_amount": 1500.5,
+  "submitted_at": "2026-12-03T11:00:15+07:00",
+  "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T13:20:41+07:00",
+  "items": [
+    { "id": 7, "claim_id": 3, "category_id": 1, "amount": 1500.5, "expense_date": "2026-12-01",
+      "description": "ค่าแท็กซี่ไปพบลูกค้า",
+      "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T10:40:02+07:00" }
+  ] }
+
+Errors:
+400 VALIDATION_ERROR   id ผิด, body ไม่ใช่ JSON หรือ reason เกิน 1000 ตัวอักษร
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 SELF_APPROVAL      ผู้เรียกเป็นเจ้าของใบ
+403 FORBIDDEN          ไม่ใช่หัวหน้าของเจ้าของใบ และไม่ใช่ finance
+404 NOT_FOUND          ไม่พบใบเบิก
+409 INVALID_STATUS     ใบไม่ได้อยู่ในขั้นของผู้เรียก (เช่น finance อนุมัติใบที่ยังรอหัวหน้า, อนุมัติซ้ำ, ใบจบแล้ว)
+```
+
+### POST /api/v1/claims/:id/reject
+
+```
+POST /api/v1/claims/:id/reject
+ปฏิเสธใบเบิก ใบจบที่สถานะ rejected แก้ไข ลบ หรือส่งใหม่ไม่ได้
+Role: manager ที่เป็นหัวหน้าของเจ้าของใบ (ใบสถานะ pending_manager)
+      finance ทุกคน (ใบสถานะ pending_finance)
+
+Headers:  X-User-ID (required)
+Path:
+  id       integer  required, > 0
+Body:
+  reason   string   required, 1–1000 ตัวอักษร (ตัดช่องว่างหน้า-หลังก่อนนับ)
+
+ตัวอย่าง body
+{ "reason": "ไม่ใช่ค่าใช้จ่ายของงาน" }
+
+200 OK   (เหตุผลดูได้จาก GET /api/v1/claims/:id/actions)
+{ "id": 3, "owner_id": 1, "status": "rejected", "total_amount": 1500.5,
+  "submitted_at": "2026-12-03T11:00:15+07:00",
+  "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T13:20:41+07:00",
+  "items": [
+    { "id": 7, "claim_id": 3, "category_id": 1, "amount": 1500.5, "expense_date": "2026-12-01",
+      "description": "ค่าแท็กซี่ไปพบลูกค้า",
+      "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T10:40:02+07:00" }
+  ] }
+
+Errors:
+400 VALIDATION_ERROR   id ผิด, body ไม่ใช่ JSON, ไม่มี reason, reason เป็นช่องว่างล้วน หรือเกิน 1000 ตัวอักษร
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 SELF_APPROVAL      ผู้เรียกเป็นเจ้าของใบ
+403 FORBIDDEN          ไม่ใช่หัวหน้าของเจ้าของใบ และไม่ใช่ finance
+404 NOT_FOUND          ไม่พบใบเบิก
+409 INVALID_STATUS     ใบไม่ได้อยู่ในขั้นของผู้เรียก หรือใบจบแล้ว
+```
+
+### POST /api/v1/claims/:id/return
+
+```
+POST /api/v1/claims/:id/return
+ส่งใบเบิกกลับให้เจ้าของแก้ไข สถานะเป็น returned เจ้าของแก้ ลบ หรือส่งใหม่ได้
+เมื่อส่งใหม่ ใบจะเริ่มที่ขั้นหัวหน้าเสมอ แม้ finance เป็นคนส่งกลับ
+Role: manager ที่เป็นหัวหน้าของเจ้าของใบ (ใบสถานะ pending_manager)
+      finance ทุกคน (ใบสถานะ pending_finance)
+
+Headers:  X-User-ID (required)
+Path:
+  id       integer  required, > 0
+Body:
+  reason   string   required, 1–1000 ตัวอักษร (ตัดช่องว่างหน้า-หลังก่อนนับ)
+
+ตัวอย่าง body
+{ "reason": "ขาดใบเสร็จ" }
+
+200 OK   (เหตุผลดูได้จาก GET /api/v1/claims/:id/actions)
+{ "id": 3, "owner_id": 1, "status": "returned", "total_amount": 1500.5,
+  "submitted_at": "2026-12-03T11:00:15+07:00",
+  "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T13:20:41+07:00",
+  "items": [
+    { "id": 7, "claim_id": 3, "category_id": 1, "amount": 1500.5, "expense_date": "2026-12-01",
+      "description": "ค่าแท็กซี่ไปพบลูกค้า",
+      "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T10:40:02+07:00" }
+  ] }
+
+Errors:
+400 VALIDATION_ERROR   id ผิด, body ไม่ใช่ JSON, ไม่มี reason, reason เป็นช่องว่างล้วน หรือเกิน 1000 ตัวอักษร
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 SELF_APPROVAL      ผู้เรียกเป็นเจ้าของใบ
+403 FORBIDDEN          ไม่ใช่หัวหน้าของเจ้าของใบ และไม่ใช่ finance
+404 NOT_FOUND          ไม่พบใบเบิก
+409 INVALID_STATUS     ใบไม่ได้อยู่ในขั้นของผู้เรียก หรือใบจบแล้ว
+```
+
+### GET /api/v1/claims/:id/actions
+
+```
+GET /api/v1/claims/:id/actions
+ดูประวัติการดำเนินการของใบเบิกทั้งหมด เรียงจากเก่าไปใหม่ (ไม่แบ่งหน้า)
+Role: เจ้าของใบ, manager ที่เป็นหัวหน้าของเจ้าของใบ, finance ทุกคน
+
+Headers:  X-User-ID (required)
+Path:
+  id   integer  required, > 0
+
+200 OK   (ใบที่ยังไม่เคยส่งจะได้ [])
+[ { "id": 10, "claim_id": 3, "actor_id": 1, "action": "submit",
+    "from_status": "draft", "to_status": "pending_manager",
+    "reason": null, "created_at": "2026-12-03T11:00:15+07:00" },
+  { "id": 11, "claim_id": 3, "actor_id": 3, "action": "return",
+    "from_status": "pending_manager", "to_status": "returned",
+    "reason": "ขาดใบเสร็จ", "created_at": "2026-12-03T13:20:41+07:00" } ]
+
+Errors:
+400 VALIDATION_ERROR   id ไม่ใช่ตัวเลขที่มากกว่า 0
+401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 FORBIDDEN          ไม่ใช่เจ้าของใบ, ไม่ใช่หัวหน้าของเจ้าของใบ และไม่ใช่ finance
+404 NOT_FOUND          ไม่พบใบเบิก
+```
