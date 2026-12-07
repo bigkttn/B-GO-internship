@@ -1,0 +1,166 @@
+# รันจากบนลงล่างกับ seed data ใหม่ (ล้างข้อมูล: docker compose down -v แล้ว docker compose up -d)
+# ผู้ใช้: 1 Somchai (หัวหน้าคือ 3), 2 Somying (หัวหน้าคือ 4), 3 Manee, 4 Mana, 5 Fah (finance)
+
+@host = http://localhost:8080/api/v1
+
+### GET /me -> 200
+GET {{host}}/me
+X-User-ID: 1
+
+### GET /me ไม่ส่ง X-User-ID -> 401 UNAUTHENTICATED
+GET {{host}}/me
+
+### GET /categories -> 200
+GET {{host}}/categories
+X-User-ID: 1
+
+### GET /categories ไม่พบผู้ใช้ -> 401 UNAUTHENTICATED
+GET {{host}}/categories
+X-User-ID: 999
+
+### POST /claims สร้างใบที่ 8 -> 201
+POST {{host}}/claims
+X-User-ID: 2
+
+### POST /claims finance สร้างใบไม่ได้ → 403 FORBIDDEN
+POST {{host}}/claims
+X-User-ID: 5
+
+### GET /claims กรองสถานะและแบ่งหน้า → 200
+GET {{host}}/claims?status=approved&page=1&page_size=10
+X-User-ID: 5
+
+### GET /claims status ไม่มีจริง → 400 VALIDATION_ERROR
+GET {{host}}/claims?status=abc
+X-User-ID: 5
+
+### GET /claims/:id หัวหน้าดูใบของลูกทีม → 200
+GET {{host}}/claims/1
+X-User-ID: 3
+
+### GET /claims/:id หัวหน้าทีมอื่น → 403 FORBIDDEN
+GET {{host}}/claims/1
+X-User-ID: 4
+
+### POST /claims/:id/items → 201
+POST {{host}}/claims/1/items
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "category_id": 2,
+    "amount":250.50,
+    "expense_date": "2026-12-01",
+    "description": "ค่าอาหารเย็นกับลูกค้า"
+}
+
+### POST /claims/:id/items จำนวนเงินติดลบ → 400 VALIDATION_ERROR
+POST {{host}}/claims/1/items
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "category_id": 2,
+    "amount": -1,
+    "expense_date": "2026-12-01",
+    "description": "ทดสอบ"
+}
+
+### PUT /claims/:id/items/:itemId → 200
+PUT {{host}}/claims/1/items/1
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "category_id": 1,
+    "amount": 400,
+    "expense_date": "2026-12-01",
+    "description":"ค่าแท็กซี่ไปกลับ"
+}
+
+### PUT /claims/:id/items/:itemId ไม่มีหมวดนี้ → 404 CATEGORY_NOT_FOUND
+PUT {{host}}/claims/1/items/1
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "category_id": 999,
+    "amount": 400,
+    "expense_date": "2026-12-01",
+    "description": "ค่าแท็กซี่ไปกลับ"
+}
+
+### DELETE /claims/:id/items/:itemId → 204
+DELETE {{host}}/claims/1/items/2
+X-User-ID: 1
+
+### DELETE /claims/:id/items/:itemId ใบอนุมัติแล้ว → 409 INVALID_STATUS
+DELETE {{host}}/claims/4/items/6
+X-User-ID: 1
+
+### POST /claims/:id/submit ส่งใบที่ถูกส่งกลับอีกครั้ง → 200
+POST {{host}}/claims/6/submit
+X-User-ID: 1
+
+### POST /claims/:id/submit ใบที่ 8 ยังไม่มีรายการ → 409 EMPTY_CLAIM
+POST {{host}}/claims/8/submit
+X-User-ID: 2
+
+### DELETE /claims/:id ลบใบที่ 8 → 204
+DELETE {{host}}/claims/8
+X-User-ID: 2
+
+### DELETE /claims/:id ใบอนุมัติแล้ว → 409 INVALID_STATUS
+DELETE {{host}}/claims/4
+X-User-ID: 1
+
+###1	หัวหน้าอนุมัติใบ 2	200, สถานะ approved
+POST {{host}}/claims/2/approve
+X-User-ID: 3
+
+###2	เจ้าของอนุมัติใบ 2 ของตัวเอง	403 SELF_APPROVAL
+POST {{host}}/claims/2/approve
+X-User-ID: 1
+
+### 3	ปฏิเสธใบ 3 พร้อม reason	200, สถานะ rejected
+POST {{host}}/claims/3/reject
+X-User-ID: 5
+Content-Type: application/json
+
+{
+    "reason":"ขาดใบเสร็จ"
+}
+
+###4	ปฏิเสธใบ 3 โดยไม่ส่ง reason	400 VALIDATION_ERROR
+POST {{host}}/claims/3/reject
+X-User-ID: 5
+Content-Type: application/json
+
+{
+    "reason":""
+}
+### 5	หัวหน้าส่งกลับใบ 6 พร้อม reason	200, สถานะ returned
+POST {{host}}/claims/6/return
+X-User-ID: 3
+Content-Type: application/json
+
+{
+    "reason":"ขาดใบเสร็จ"
+}
+
+###6	หัวหน้าส่งกลับใบ 4 พร้อม reason	409 INVALID_STATUS
+POST {{host}}/claims/4/return
+X-User-ID: 3
+Content-Type: application/json
+
+{
+    "reason":"ขาดใบเสร็จ"
+}
+
+###7	เจ้าของดูประวัติใบ 7	200
+GET {{host}}/claims/7/actions
+X-User-ID: 2
+
+###8	ดูประวัติใบ 999	404 NOT_FOUND
+GET {{host}}/claims/999/actions
+X-User-ID: 2
