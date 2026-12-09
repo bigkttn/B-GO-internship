@@ -17,7 +17,7 @@ func NewCategoryHandler(svc *service.CategoryService) *CategoryHandler {
 func (h *CategoryHandler) List(c fiber.Ctx) error {
 	cats, err := h.svc.List(c.Context())
 	if err != nil {
-		return err // บทที่ 4 จะเปลี่ยนเป็น error รูปแบบกลาง
+		return err
 	}
 	return c.JSON(cats)
 }
