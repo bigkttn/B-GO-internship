@@ -141,11 +141,14 @@ func canView(user domain.User, claim domain.ExpenseClaim) bool {
 // Act ทำ action (submit/approve/reject/return) กับใบเบิก แล้วคืนใบที่อัปเดตแล้ว
 // reason เป็น nil ได้ (handler ตรวจแล้วว่า reject/return ต้องมี)
 func (s *ClaimService) Act(ctx context.Context, user domain.User, claimID uint, action string, reason *string) (*domain.ExpenseClaim, error) {
+	// ส่งฟังก์ชันตัดสินให้ repository เรียก หลังล็อกใบแล้ว ข้อมูลที่ใช้ตัดสินจึงเป็นค่าล่าสุด
 	err := s.claims.ChangeStatus(ctx, claimID, func(claim *domain.ExpenseClaim) (*domain.ExpenseAction, error) {
+		// ถามกฎว่าทำได้ไหม ได้สถานะใหม่ หรือ error (403/409) ซึ่งทำให้ยกเลิกทั้งหมด
 		to, err := nextStatus(user, *claim, action)
 		if err != nil {
 			return nil, err
 		}
+		// กรอกประวัติก่อนเปลี่ยนสถานะ เพื่อให้ FromStatus เป็นสถานะเดิม
 		history := &domain.ExpenseAction{
 			ClaimID:    claim.ID,
 			ActorID:    user.ID,
@@ -154,16 +157,20 @@ func (s *ClaimService) Act(ctx context.Context, user domain.User, claimID uint, 
 			ToStatus:   to,
 			Reason:     reason,
 		}
+		// เปลี่ยนสถานะในหน่วยความจำ repository จะเป็นคน UPDATE ลง DB
 		claim.Status = history.ToStatus
+		// จดเวลาที่ส่งใบ (เฉพาะ submit)
 		if action == domain.ActionSubmit {
 			now := time.Now()
 			claim.SubmittedAt = &now
 		}
+		// ส่งประวัติให้ repository INSERT ใน transaction เดียวกับสถานะ
 		return history, nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	// โหลดใบล่าสุดพร้อมรายการ ส่งกลับให้ handler ตอบผู้ใช้
 	return s.claims.FindByID(ctx, claimID)
 }
 
