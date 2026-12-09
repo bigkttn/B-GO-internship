@@ -90,6 +90,9 @@ func main() {
 	//	ถ้าโค้ดเกิด panic (เช่น เข้าถึง pointer ที่เป็น nil) ปกติทั้งเซิร์ฟเวอร์จะล่ม recover จะดักไว้แล้วแปลงเป็น error ส่งให้ ErrorHandler ตอบ 500 เซิร์ฟเวอร์จึงทำงานต่อได้
 	app.Use(recover.New())
 
+	// ต้องลงทะเบียนก่อน Group ที่มี Auth: Fiber จับ route ตามลำดับที่ลงทะเบียน
+	userHandler := handler.NewUserHandler(userSvc)
+	app.Get("/api/v1/users", userHandler.List)
 	api := app.Group("/api/v1", handler.Auth(userSvc))
 
 	api.Get("/categories", categoryHandler.List)
@@ -99,6 +102,7 @@ func main() {
 	api.Post("/claims", claimHandler.Create)
 	api.Get("/claims/:id", claimHandler.Get)
 	api.Post("/claims/:id/items", claimHandler.AddItem)
+	api.Put("/claims/:id/items", claimHandler.ReplaceItems)
 	api.Put("/claims/:id/items/:itemId", claimHandler.UpdateItem)
 	api.Delete("/claims/:id/items/:itemId", claimHandler.DeleteItem)
 	api.Delete("/claims/:id", claimHandler.Delete)

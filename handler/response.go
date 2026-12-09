@@ -13,6 +13,7 @@ import (
 type ErrorBody struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	Field   string `json:"field,omitempty"`
 }
 
 type ErrorResponse struct {
@@ -20,7 +21,20 @@ type ErrorResponse struct {
 }
 
 func writeError(c fiber.Ctx, status int, code, message string) error {
-	return c.Status(status).JSON(ErrorResponse{Error: ErrorBody{Code: code, Message: message}})
+	return writeErrorAt(c, status, code, message, "")
+}
+
+func writeErrorAt(c fiber.Ctx, status int, code, message, field string) error {
+	return c.Status(status).JSON(ErrorResponse{Error: ErrorBody{Code: code, Message: message, Field: field}})
+}
+
+// fieldOf หา field จาก error ที่ห่อด้วย domain.FieldError ไม่มีคืน ""
+func fieldOf(err error) string {
+	var fe *domain.FieldError
+	if errors.As(err, &fe) {
+		return fe.Field
+	}
+	return ""
 }
 
 func writeValidationError(c fiber.Ctx, message string) error {
@@ -41,7 +55,7 @@ func writeServiceError(c fiber.Ctx, err error) error {
 	case errors.Is(err, domain.ErrEmptyClaim):
 		return writeError(c, fiber.StatusConflict, "EMPTY_CLAIM", "ใบเบิกต้องมีอย่างน้อย 1 รายการก่อนส่ง")
 	case errors.Is(err, domain.ErrCategoryNotFound):
-		return writeError(c, fiber.StatusNotFound, "CATEGORY_NOT_FOUND", "ไม่พบหมวดค่าใช้จ่ายที่ระบุ")
+		return writeErrorAt(c, fiber.StatusNotFound, "CATEGORY_NOT_FOUND", "ไม่พบหมวดค่าใช้จ่ายที่ระบุ", fieldOf(err))
 	case errors.Is(err, domain.ErrTotalTooLarge):
 		return writeError(c, fiber.StatusConflict, "TOTAL_TOO_LARGE", "ยอดรวมของใบเบิกต้องไม่เกิน 9999999999.99")
 	default: //error ที่ไม่รู้จัก เช่น DB ล่ม ไม่ควรเดาว่าเป็น 4xx ให้ส่งต่อไปเป็น 500

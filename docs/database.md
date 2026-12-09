@@ -139,6 +139,7 @@
             endpoint: GET /api/v1/claims, GET /api/v1/claims/:id      ดึงรายการของใบ
                       POST /api/v1/claims/:id/items                  คำนวณยอดรวมใหม่ (SUM)
                       PUT/DELETE /api/v1/claims/:id/items/:itemId    คำนวณยอดรวมใหม่ (SUM)
+                      PUT /api/v1/claims/:id/items                   ลบรายการเดิมและคำนวณยอดรวมใหม่ (SUM)
                       POST /api/v1/claims/:id/submit                 นับว่ามีรายการอย่างน้อย 1
             query: WHERE claim_id = ?
             Postgres ไม่สร้าง index ให้ FK อัตโนมัติ จึงต้องสร้างเอง
@@ -174,7 +175,7 @@
             A เขียน 100 + 50 = 150      │
             B เขียน 100 + 30 = 130      ┘ ยอดของ A หาย (lost update) ที่ถูกต้องคือ 180
         วิธีแก้:
-            - ทำใน transaction เดียว (repository: AddItem, UpdateItem, DeleteItem)
+            - ทำใน transaction เดียว (repository: AddItem, UpdateItem, DeleteItem, ReplaceItems)
             - ล็อกแถวใบด้วย SELECT ... FOR UPDATE ก่อน (lockEditableClaim)
             - ระหว่างที่ถือล็อก คำนวณยอดใหม่จากฐานข้อมูลทุกครั้ง (recalcTotal):
               1) SELECT COALESCE(SUM(amount), 0) FROM expense_items WHERE claim_id = ?
@@ -274,3 +275,9 @@
     5.8 ใช้ ENUM ของ Postgres แทน varchar + CHECK สำหรับ status, role, action
         ที่ไม่เลือก: GORM AutoMigrate ไม่สร้าง ENUM ให้ ต้องเขียน SQL เอง
             และการเพิ่มหรือลบค่าใน ENUM ยุ่งกว่าการแก้ CHECK
+
+    5.9 PUT /claims/:id/items เทียบทีละแถว (diff) แทนการลบทั้งหมดแล้วใส่ใหม่
+        ข้อดี: รายการที่ไม่ได้แก้ยังมี id และ created_at เดิม
+        ที่ไม่เลือก: ต้องจับคู่แถวเก่ากับแถวใหม่เอง โค้ดซับซ้อนกว่ามาก
+            และไม่มีส่วนไหนของระบบใช้ id รายการจากฟอร์มต่อ
+            การลบแล้วใส่ใหม่ใน transaction เดียว (ถือล็อกใบอยู่) จึงง่ายและถูกต้องแน่นอนกว่า

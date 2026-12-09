@@ -143,3 +143,52 @@ func TestActSubmitEmptyClaim(t *testing.T) {
 		t.Fatalf("error = %v, ต้องการ ErrEmptyClaim", err)
 	}
 }
+
+// ReplaceItems ของปลอม: แค่จำรายการชุดใหม่ไว้ให้ test ตรวจ
+func (f *fakeClaimRepo) ReplaceItems(_ context.Context, _ uint, items []domain.ExpenseItem) error {
+	f.claim.Items = items
+	return nil
+}
+
+// fakeCategoryRepo มีเฉพาะหมวดที่อยู่ใน ids
+type fakeCategoryRepo struct {
+	domain.CategoryRepository
+	ids map[uint]bool
+}
+
+func (f fakeCategoryRepo) Exists(_ context.Context, id uint) (bool, error) {
+	return f.ids[id], nil
+}
+
+func TestReplaceItems(t *testing.T) {
+	cats := fakeCategoryRepo{ids: map[uint]bool{1: true}}
+
+	t.Run("คนอื่นแก้รายการในใบไม่ได้", func(t *testing.T) {
+		repo := &fakeClaimRepo{claim: newClaim(domain.StatusDraft, "100")}
+		svc := NewClaimService(repo, cats)
+
+		_, err := svc.ReplaceItems(context.Background(), stranger, 1, []domain.ExpenseItem{{CategoryID: 1}})
+
+		if !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("error = %v, ต้องการ ErrForbidden", err)
+		}
+		if repo.claim.Items[0].ID != 1 {
+			t.Errorf("รายการถูกแทนที่ทั้งที่ไม่มีสิทธิ์")
+		}
+	})
+
+	t.Run("หมวดไม่มีจริง บอกว่าผิดที่แถวไหน", func(t *testing.T) {
+		repo := &fakeClaimRepo{claim: newClaim(domain.StatusDraft, "100")}
+		svc := NewClaimService(repo, cats)
+
+		_, err := svc.ReplaceItems(context.Background(), owner, 1, []domain.ExpenseItem{{CategoryID: 1}, {CategoryID: 99}})
+
+		var fe *domain.FieldError
+		if !errors.As(err, &fe) || fe.Field != "items.1.category_id" {
+			t.Fatalf("error = %v, ต้องการ fieldError ที่ items.1.category_id", err)
+		}
+		if !errors.Is(err, domain.ErrCategoryNotFound) {
+			t.Errorf("errors.Is ต้องยังเจอ ErrCategoryNotFound ผ่าน Unwrap")
+		}
+	})
+}

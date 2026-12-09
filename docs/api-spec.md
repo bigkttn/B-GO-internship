@@ -6,14 +6,16 @@
 - **4.1.2 Content-Type:** `application/json` สำหรับ request และ response ที่มี body
 - **4.1.3 การระบุตัวตน:** ทุก request ต้องส่ง header `X-User-ID` เป็น ID ของผู้ใช้ (จำนวนเต็ม > 0) เช่น `X-User-ID: 1`
   - ถ้าไม่ส่ง, ไม่ใช่ตัวเลข, เป็น 0 หรือไม่พบผู้ใช้ จะได้ `401 UNAUTHENTICATED`
+  - ยกเว้น `GET /api/v1/users` ที่ไม่ต้องส่ง (ตัวเลือกผู้ใช้ของ frontend ต้องโหลดรายชื่อก่อนรู้ว่าเป็นใคร)
 - **4.1.4 รูปแบบ error:** ทุก error ในระบบตอบกลับเป็น JSON รูปแบบเดียวกัน
 
-  ```json
-  { "error": { "code": "INVALID_STATUS", "message": "สถานะใบเบิกไม่อนุญาตให้ทำรายการนี้" } }
+    ```json
+  { "error": { "code": "VALIDATION_ERROR", "message": "amount ต้องมากกว่า 0", "field": "items.1.amount" } }
   ```
 
   - `code` รหัส error สำหรับให้โปรแกรมฝั่ง client แยกกรณี (ดูตาราง 4.2)
   - `message` คำอธิบายภาษาไทยสำหรับคนอ่าน
+  - `field` (มีเฉพาะ error ที่ผูกกับช่องใดช่องหนึ่ง) ชื่อ field ที่ผิด ถ้าอยู่ในรายการจะบอกแถวด้วย เช่น `items.1.amount` = แถวที่ 2 (เริ่มนับจาก 0)
 - **4.1.5 รูปแบบวันเวลา**
   - วันเวลา (`created_at`, `updated_at`, `submitted_at`) ใช้ ISO 8601 พร้อม timezone เช่น `2026-12-03T10:34:29+07:00`
   - วันที่ (`expense_date`) ใช้ `YYYY-MM-DD` เช่น `2026-12-03`
@@ -51,7 +53,7 @@
 | `INTERNAL_ERROR` | 500 | เกิดข้อผิดพลาดภายในระบบ | ระบบ / ErrorHandler |
 ## 4.3 รายการ endpoint
 
-> ทุก endpoint ต้องส่ง header `X-User-ID` และอาจได้ `500 INTERNAL_ERROR` เมื่อระบบขัดข้อง (เช่น ฐานข้อมูลล่ม) จึงไม่เขียนซ้ำในแต่ละ endpoint
+> ทุก endpoint ต้องส่ง header `X-User-ID` (ยกเว้น `GET /api/v1/users`) และอาจได้ `500 INTERNAL_ERROR` เมื่อระบบขัดข้อง (เช่น ฐานข้อมูลล่ม) จึงไม่เขียนซ้ำในแต่ละ endpoint
 
 ### GET /api/v1/me
 
@@ -68,6 +70,23 @@ Headers:  X-User-ID (required)
 
 Errors:
 401 UNAUTHENTICATED    ไม่มี X-User-ID หรือไม่พบผู้ใช้
+```
+
+### GET /api/v1/users
+
+```
+GET /api/v1/users
+ดูรายชื่อผู้ใช้ทั้งหมด เรียงตาม id ใช้ทำตัวเลือกผู้ใช้ และแสดงชื่อแทน id ในประวัติ
+Role: ทุกคน ไม่ต้องส่ง X-User-ID (endpoint เดียวในระบบที่ไม่ต้องส่ง)
+
+200 OK
+[ { "id": 1, "name": "Somchai", "email": "somchai@example.com", "role": "employee", "manager_id": 3,
+    "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T10:34:29+07:00" },
+  { "id": 3, "name": "Manee", "email": "manee@example.com", "role": "manager", "manager_id": null,
+    "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T10:34:29+07:00" } ]
+
+Errors:
+405 METHOD_NOT_ALLOWED  ใช้ method อื่นที่ไม่ใช่ GET (ถ้าไม่ส่ง X-User-ID จะได้ 401 UNAUTHENTICATED ก่อน)
 ```
 
 ### GET /api/v1/categories
@@ -191,13 +210,55 @@ Body:
   "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T10:40:02+07:00" }
 
 Errors:
-400 VALIDATION_ERROR    id ผิด, body ไม่ใช่ JSON หรือ field ไม่ครบ/ผิดกฎด้านบน
+400 VALIDATION_ERROR    id ผิด, body ไม่ใช่ JSON หรือ field ไม่ครบ/ผิดกฎด้านบน (field: ชื่อช่องที่ผิด เช่น amount)
 401 UNAUTHENTICATED     ไม่มี X-User-ID หรือไม่พบผู้ใช้
 403 FORBIDDEN           ผู้เรียกไม่ใช่เจ้าของใบ
 404 NOT_FOUND           ไม่พบใบเบิก
-404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ
+404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ (field: category_id)
 409 INVALID_STATUS      ใบไม่ได้อยู่ในสถานะ draft หรือ returned
 409 TOTAL_TOO_LARGE     เพิ่มรายการแล้วยอดรวมของใบเกิน 9999999999.99
+```
+
+### PUT /api/v1/claims/:id/items
+
+```
+PUT /api/v1/claims/:id/items
+แทนที่รายการทั้งหมดในใบด้วยชุดที่ส่งมา แล้วคำนวณ total_amount ใหม่ ทำใน transaction เดียว
+สำเร็จทั้งหมดหรือไม่เปลี่ยนอะไรเลย id ของรายการจะเปลี่ยนใหม่ทุกครั้งที่เรียก
+Role: เจ้าของใบเท่านั้น, ใบต้องอยู่ในสถานะ draft หรือ returned
+
+Headers:  X-User-ID (required)
+Path:
+  id      integer  required, > 0
+Body:
+  items   array    required, 0–100 รายการ ([] = ลบทุกรายการ), แต่ละรายการใช้กฎเดียวกับ
+                   POST /api/v1/claims/:id/items (category_id, amount, expense_date, description)
+
+ตัวอย่าง body
+{ "items": [
+    { "category_id": 1, "amount": 0.1, "expense_date": "2026-12-01", "description": "ค่าทางด่วน" },
+    { "category_id": 2, "amount": 0.2, "expense_date": "2026-12-02", "description": "ค่าน้ำดื่ม" } ] }
+
+200 OK   (ใบเบิกทั้งใบ รูปแบบเดียวกับ GET /api/v1/claims/:id)
+{ "id": 1, "owner_id": 1, "status": "draft", "total_amount": 0.3, "submitted_at": null,
+  "created_at": "2026-12-03T10:34:29+07:00", "updated_at": "2026-12-03T11:05:47+07:00",
+  "items": [
+    { "id": 10, "claim_id": 1, "category_id": 1, "amount": 0.1, "expense_date": "2026-12-01",
+      "description": "ค่าทางด่วน",
+      "created_at": "2026-12-03T11:05:47+07:00", "updated_at": "2026-12-03T11:05:47+07:00" },
+    { "id": 11, "claim_id": 1, "category_id": 2, "amount": 0.2, "expense_date": "2026-12-02",
+      "description": "ค่าน้ำดื่ม",
+      "created_at": "2026-12-03T11:05:47+07:00", "updated_at": "2026-12-03T11:05:47+07:00" } ] }
+
+Errors:
+400 VALIDATION_ERROR    id ผิด, body ไม่ใช่ JSON, ไม่มี items (field: items), เกิน 100 รายการ (field: items)
+                        หรือรายการใดผิดกฎ (field: items.<แถว>.<ช่อง> เช่น items.1.amount)
+401 UNAUTHENTICATED     ไม่มี X-User-ID หรือไม่พบผู้ใช้
+403 FORBIDDEN           ผู้เรียกไม่ใช่เจ้าของใบ
+404 NOT_FOUND           ไม่พบใบเบิก
+404 CATEGORY_NOT_FOUND  ไม่พบหมวดของรายการใด (field: items.<แถว>.category_id)
+409 INVALID_STATUS      ใบไม่ได้อยู่ในสถานะ draft หรือ returned
+409 TOTAL_TOO_LARGE     ยอดรวมของรายการทั้งหมดเกิน 9999999999.99
 ```
 
 ### PUT /api/v1/claims/:id/items/:itemId
@@ -219,11 +280,11 @@ Body:           เหมือน POST /api/v1/claims/:id/items ทุก field
   "created_at": "2026-12-03T10:40:02+07:00", "updated_at": "2026-12-03T11:05:47+07:00" }
 
 Errors:
-400 VALIDATION_ERROR    id/itemId ผิด, body ไม่ใช่ JSON หรือ field ไม่ครบ/ผิดกฎ
+400 VALIDATION_ERROR    id/itemId ผิด, body ไม่ใช่ JSON หรือ field ไม่ครบ/ผิดกฎ (field: ชื่อช่องที่ผิด เช่น amount)
 401 UNAUTHENTICATED     ไม่มี X-User-ID หรือไม่พบผู้ใช้
 403 FORBIDDEN           ผู้เรียกไม่ใช่เจ้าของใบ
 404 NOT_FOUND           ไม่พบใบเบิก หรือไม่พบรายการนี้ในใบนี้
-404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ
+404 CATEGORY_NOT_FOUND  ไม่พบ category_id ที่ระบุ (field: category_id)
 409 INVALID_STATUS      ใบไม่ได้อยู่ในสถานะ draft หรือ returned
 409 TOTAL_TOO_LARGE     แก้รายการแล้วยอดรวมของใบเกิน 9999999999.99
 ```

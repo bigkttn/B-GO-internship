@@ -32,3 +32,10 @@ func (r *userRepository) FindByID(ctx context.Context, id uint) (*domain.User, e
 func (r *userRepository) Seed(ctx context.Context, users []domain.User) error {
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&users).Error
 }
+
+// List คืนผู้ใช้ทุกคน เรียงตาม id
+func (r *userRepository) List(ctx context.Context) ([]domain.User, error) {
+	users := []domain.User{}
+	err := r.db.WithContext(ctx).Order("id").Find(&users).Error
+	return users, err
+}

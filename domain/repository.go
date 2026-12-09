@@ -13,6 +13,7 @@ type CategoryRepository interface {
 type UserRepository interface {
 	FindByID(ctx context.Context, id uint) (*User, error)
 	Seed(ctx context.Context, users []User) error
+	List(ctx context.Context) ([]User, error)
 }
 
 type ClaimRepository interface {
@@ -25,4 +26,5 @@ type ClaimRepository interface {
 	ChangeStatus(ctx context.Context, claimID uint, decide func(claim *ExpenseClaim) (*ExpenseAction, error)) error
 	ListActions(ctx context.Context, claimID uint) ([]ExpenseAction, error)
 	List(ctx context.Context, f ClaimFilter) ([]ExpenseClaim, int64, error)
+	ReplaceItems(ctx context.Context, claimID uint, items []ExpenseItem) error
 }

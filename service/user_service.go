@@ -16,3 +16,7 @@ func NewUserService(repo domain.UserRepository) *UserService {
 func (s *UserService) GetByID(ctx context.Context, id uint) (*domain.User, error) {
 	return s.repo.FindByID(ctx, id)
 }
+
+func (s *UserService) List(ctx context.Context) ([]domain.User, error) {
+	return s.repo.List(ctx)
+}

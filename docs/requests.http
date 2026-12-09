@@ -165,3 +165,34 @@ X-User-ID: 2
 ### GET /claims/:id/actions ไม่มีใบนี้ → 404 NOT_FOUND
 GET {{host}}/claims/999/actions
 X-User-ID: 2
+
+### GET /users ไม่ต้องส่ง X-User-ID -> 200
+GET {{host}}/users
+
+### POST /users ไม่มี method นี้ -> 405 METHOD_NOT_ALLOWED
+POST {{host}}/users
+X-User-ID: 1
+
+### PUT /claims/:id/items แทนที่รายการทั้งหมด -> 200
+PUT {{host}}/claims/1/items
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "items": [
+        { "category_id": 1, "amount": 0.1, "expense_date": "2026-12-01", "description": "ค่าทางด่วน" },
+        { "category_id": 2, "amount": 0.2, "expense_date": "2026-12-02", "description": "ค่าน้ำดื่ม" }
+    ]
+}
+
+### PUT /claims/:id/items แถวที่ 2 จำนวนเงินติดลบ -> 400 VALIDATION_ERROR
+PUT {{host}}/claims/1/items
+X-User-ID: 1
+Content-Type: application/json
+
+{
+    "items":[
+        { "category_id": 1, "amount": 100, "expense_date": "2026-12-01", "description": "ค่าทางด่วน" },
+        { "category_id": 2, "amount": -5, "expense_date": "2026-12-02", "description": "ค่าน้ำดื่ม" }
+    ]
+}

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"expenseapp/domain"
@@ -57,14 +58,14 @@ func (s *ClaimService) checkOwner(ctx context.Context, user domain.User, claimID
 	return nil
 }
 
-// checkCategory ตรวจว่ามีหมวดค่าใช้จ่ายนี้จริง
-func (s *ClaimService) checkCategory(ctx context.Context, categoryID uint) error {
+// checkCategory ตรวจว่ามีหมวดค่าใช้จ่ายนี้จริง field บอกว่าถ้าไม่พบ ให้ชี้ไปที่ช่องไหน
+func (s *ClaimService) checkCategory(ctx context.Context, categoryID uint, field string) error {
 	ok, err := s.categories.Exists(ctx, categoryID)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return domain.ErrCategoryNotFound
+		return &domain.FieldError{Field: field, Err: domain.ErrCategoryNotFound}
 	}
 	return nil
 }
@@ -77,7 +78,7 @@ func (s *ClaimService) AddItem(ctx context.Context, user domain.User, claimID ui
 		return nil, err
 	}
 
-	if err := s.checkCategory(ctx, item.CategoryID); err != nil {
+	if err := s.checkCategory(ctx, item.CategoryID, "category_id"); err != nil {
 		return nil, err
 	}
 
@@ -94,7 +95,7 @@ func (s *ClaimService) UpdateItem(ctx context.Context, user domain.User, claimID
 	if err := s.checkOwner(ctx, user, claimID); err != nil {
 		return nil, err
 	}
-	if err := s.checkCategory(ctx, item.CategoryID); err != nil {
+	if err := s.checkCategory(ctx, item.CategoryID, "category_id"); err != nil {
 		return nil, err
 	}
 	item.ID = itemID
@@ -250,4 +251,20 @@ func (s *ClaimService) List(ctx context.Context, user domain.User, status string
 		return nil, 0, domain.ErrForbidden // role ที่ไม่รู้จักต้องไม่เห็นอะไรเลย
 	}
 	return s.claims.List(ctx, f)
+}
+
+// ReplaceItems แทนที่รายการทั้งหมดในใบของตัวเอง แล้วคืนใบล่าสุดพร้อมยอดรวมใหม่
+func (s *ClaimService) ReplaceItems(ctx context.Context, user domain.User, claimID uint, items []domain.ExpenseItem) (*domain.ExpenseClaim, error) {
+	if err := s.checkOwner(ctx, user, claimID); err != nil {
+		return nil, err
+	}
+	for i, item := range items {
+		if err := s.checkCategory(ctx, item.CategoryID, fmt.Sprintf("items.%d.category_id", i)); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.claims.ReplaceItems(ctx, claimID, items); err != nil {
+		return nil, err
+	}
+	return s.claims.FindByID(ctx, claimID)
 }

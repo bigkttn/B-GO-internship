@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,9 +68,9 @@ func (h *ClaimHandler) AddItem(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
 	}
-	item, msg := req.toItem() // ตรวจทุก field แล้วคืน 2 ค่า
-	if msg != "" {            // มีข้อความผิดพลาด = ไม่ผ่าน
-		return writeValidationError(c, msg) // ตอบ 400 พร้อมข้อความนั้น
+	item, fe := req.toItem() // ตรวจทุก field แล้วคืน 2 ค่า
+	if fe != nil {           // มีข้อความผิดพลาด = ไม่ผ่าน
+		return writeErrorAt(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fe.message, fe.field) // ตอบ 400 พร้อมข้อความนั้น
 	}
 	// มาถึงตรงนี้ = ผ่านแล้ว ใช้ item ต่อได้
 	created, err := h.svc.AddItem(c.Context(), currentUser(c), id, item)
@@ -80,37 +81,40 @@ func (h *ClaimHandler) AddItem(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(created)
 }
 
+// fieldError คือ validation error ที่รู้ว่าเกิดที่ field ไหน
+type fieldError struct{ field, message string }
+
 // toItem ตรวจทุก field แล้วแปลงเป็น domain.ExpenseItem
-// คืนข้อความ error ภาษาไทย ถ้าไม่ผ่าน ("" = ผ่าน)
-func (r itemRequest) toItem() (domain.ExpenseItem, string) {
+// คืน *fieldError บอก field และข้อความที่ผิด หรือ nil ถ้าผ่านทุกข้อ
+func (r itemRequest) toItem() (domain.ExpenseItem, *fieldError) {
 	if r.CategoryID == 0 {
-		return domain.ExpenseItem{}, "category_id ต้องระบุและมากกว่า 0"
+		return domain.ExpenseItem{}, &fieldError{"category_id", "category_id ต้องระบุและมากกว่า 0"}
 	}
 	if r.Amount.Sign() <= 0 {
-		return domain.ExpenseItem{}, "amount ต้องมากกว่า 0"
+		return domain.ExpenseItem{}, &fieldError{"amount", "amount ต้องมากกว่า 0"}
 	}
 	// ปัดเหลือ 2 ตำแหน่งแล้วค่าเปลี่ยน = ส่งทศนิยมมาเกิน 2 ตำแหน่ง
 	if !r.Amount.Equal(r.Amount.Round(2)) {
-		return domain.ExpenseItem{}, "amount มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง"
+		return domain.ExpenseItem{}, &fieldError{"amount", "amount มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง"}
 	}
 	if r.Amount.GreaterThan(domain.MaxAmount) {
-		return domain.ExpenseItem{}, "amount ต้องไม่เกิน 9999999999.99"
+		return domain.ExpenseItem{}, &fieldError{"amount", "amount ต้องไม่เกิน 9999999999.99"}
 	}
 	date, err := time.Parse(time.DateOnly, r.ExpenseDate)
 	if err != nil {
-		return domain.ExpenseItem{}, "expense_date ต้องเป็นรูปแบบ YYYY-MM-DD"
+		return domain.ExpenseItem{}, &fieldError{"expense_date", "expense_date ต้องเป็นรูปแบบ YYYY-MM-DD"}
 	}
 	desc := strings.TrimSpace(r.Description)
 	// นับเป็นตัวอักษร ไม่ใช่ byte เพราะอักษรไทย 1 ตัวใช้ 3 byte
 	if desc == "" || utf8.RuneCountInString(desc) > 500 {
-		return domain.ExpenseItem{}, "description ต้องมี 1-500 ตัวอักษร"
+		return domain.ExpenseItem{}, &fieldError{"description", "description ต้องมี 1-500 ตัวอักษร"}
 	}
 	return domain.ExpenseItem{
 		CategoryID:  r.CategoryID,
 		Amount:      r.Amount,
 		ExpenseDate: domain.Date{Time: date},
 		Description: desc,
-	}, ""
+	}, nil
 }
 
 // UpdateItem แก้รายการในใบเบิก ต้องส่งมาครบทุก field (PUT /claims/:id/items/:itemId)
@@ -126,9 +130,9 @@ func (h *ClaimHandler) UpdateItem(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
 	}
-	item, msg := req.toItem()
-	if msg != "" {
-		return writeValidationError(c, msg)
+	item, fe := req.toItem()
+	if fe != nil {
+		return writeErrorAt(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fe.message, fe.field)
 	}
 	updated, err := h.svc.UpdateItem(c.Context(), currentUser(c), id, itemID, item)
 	if err != nil {
@@ -251,4 +255,45 @@ func (h *ClaimHandler) List(c fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{"data": claims, "page": page, "page_size": pageSize, "total": total})
 
+}
+
+const maxItems = 100 // กัน request ใหญ่เกินจำเป็น
+
+// replaceItemsRequest คือ body ของ PUT /claims/:id/items
+type replaceItemsRequest struct {
+	Items []itemRequest `json:"items"`
+}
+
+// ReplaceItems แทนที่รายการทั้งหมดของใบด้วยชุดใหม่ (PUT /claims/:id/items)
+func (h *ClaimHandler) ReplaceItems(c fiber.Ctx) error {
+	id := fiber.Params[uint](c, "id")
+	if id == 0 {
+		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
+	}
+	var req replaceItemsRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
+	}
+	// ไม่ส่ง items มาเลย = nil, ส่ง [] มา = ลบทุกรายการ จึงแยกสองกรณีนี้ออกจากกัน
+	if req.Items == nil {
+		return writeErrorAt(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "items ต้องระบุ (ส่ง [] ได้)", "items")
+	}
+	if len(req.Items) > maxItems {
+		return writeErrorAt(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "items ต้องไม่เกิน 100 รายการ", "items")
+	}
+	items := make([]domain.ExpenseItem, 0, len(req.Items))
+	for i, r := range req.Items {
+		item, fe := r.toItem()
+		if fe != nil {
+			// บอกแถวด้วย เช่น items.1.amount = แถวที่ 2 ช่องจำนวนเงิน
+			return writeErrorAt(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fe.message, fmt.Sprintf("items.%d.%s", i, fe.field))
+		}
+		items = append(items, item)
+	}
+
+	claim, err := h.svc.ReplaceItems(c.Context(), currentUser(c), id, items)
+	if err != nil {
+		return writeServiceError(c, err)
+	}
+	return c.JSON(claim)
 }

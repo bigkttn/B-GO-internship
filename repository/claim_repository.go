@@ -229,3 +229,24 @@ func (r *claimRepository) List(ctx context.Context, f domain.ClaimFilter) ([]dom
 	// คืนใบในหน้านี้ จำนวนทั้งหมด และ error (nil ถ้าสำเร็จ)
 	return claims, total, err
 }
+
+// ReplaceItems ล็อกใบ → ลบรายการเดิมทั้งหมด → เพิ่มชุดใหม่ → คำนวณยอดรวมใหม่ ใน transaction เดียว
+func (r *claimRepository) ReplaceItems(ctx context.Context, claimID uint, items []domain.ExpenseItem) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockEditableClaim(tx, claimID); err != nil {
+			return err
+		}
+		if err := tx.Where("claim_id = ?", claimID).Delete(&domain.ExpenseItem{}).Error; err != nil {
+			return err
+		}
+		if len(items) > 0 {
+			for i := range items {
+				items[i].ClaimID = claimID
+			}
+			if err := tx.Create(&items).Error; err != nil {
+				return err
+			}
+		}
+		return recalcTotal(tx, claimID)
+	})
+}
