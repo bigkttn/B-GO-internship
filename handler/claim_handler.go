@@ -14,14 +14,18 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// ClaimHandler รับ request เรื่องใบเบิก: อ่านและตรวจข้อมูล เรียก service แล้วตอบ JSON
+// กฎเรื่องสิทธิ์และสถานะอยู่ใน service ไม่ได้ตรวจที่นี่
 type ClaimHandler struct {
 	svc *service.ClaimService
 }
 
+// NewClaimHandler สร้าง handler โดยรับ service มาจาก main.go
 func NewClaimHandler(svc *service.ClaimService) *ClaimHandler {
 	return &ClaimHandler{svc: svc}
 }
 
+// Create สร้างใบเบิกเปล่าสถานะ draft (POST /claims) เจ้าของใบคือผู้เรียก จึงไม่ต้องมี body
 func (h *ClaimHandler) Create(c fiber.Ctx) error {
 	claim, err := h.svc.Create(c.Context(), currentUser(c))
 	if err != nil {
@@ -30,7 +34,9 @@ func (h *ClaimHandler) Create(c fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(claim)
 }
 
+// Get ดูใบเบิก 1 ใบพร้อมรายการ (GET /claims/:id)
 func (h *ClaimHandler) Get(c fiber.Ctx) error {
+	// Params คืน 0 ถ้า id ใน URL ไม่ใช่ตัวเลข
 	id := fiber.Params[uint](c, "id")
 	if id == 0 {
 		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
@@ -42,6 +48,8 @@ func (h *ClaimHandler) Get(c fiber.Ctx) error {
 	return c.JSON(claim)
 }
 
+// itemRequest คือ body ของการเพิ่มและแก้รายการ
+// ExpenseDate รับเป็น string ก่อน เพื่อตรวจรูปแบบเองแล้วตอบข้อความที่อ่านเข้าใจ
 type itemRequest struct {
 	CategoryID  uint            `json:"category_id"`
 	Amount      decimal.Decimal `json:"amount"`
@@ -49,6 +57,7 @@ type itemRequest struct {
 	Description string          `json:"description"`
 }
 
+// AddItem เพิ่มรายการในใบเบิก (POST /claims/:id/items)
 func (h *ClaimHandler) AddItem(c fiber.Ctx) error {
 	id := fiber.Params[uint](c, "id")
 	if id == 0 {
@@ -58,14 +67,16 @@ func (h *ClaimHandler) AddItem(c fiber.Ctx) error {
 	if err := c.Bind().Body(&req); err != nil {
 		return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
 	}
-	item, msg := req.toItem()
-	if msg != "" {
-		return writeValidationError(c, msg)
+	item, msg := req.toItem() // ตรวจทุก field แล้วคืน 2 ค่า
+	if msg != "" {            // มีข้อความผิดพลาด = ไม่ผ่าน
+		return writeValidationError(c, msg) // ตอบ 400 พร้อมข้อความนั้น
 	}
+	// มาถึงตรงนี้ = ผ่านแล้ว ใช้ item ต่อได้
 	created, err := h.svc.AddItem(c.Context(), currentUser(c), id, item)
 	if err != nil {
 		return writeServiceError(c, err)
 	}
+
 	return c.Status(fiber.StatusCreated).JSON(created)
 }
 
@@ -78,6 +89,7 @@ func (r itemRequest) toItem() (domain.ExpenseItem, string) {
 	if r.Amount.Sign() <= 0 {
 		return domain.ExpenseItem{}, "amount ต้องมากกว่า 0"
 	}
+	// ปัดเหลือ 2 ตำแหน่งแล้วค่าเปลี่ยน = ส่งทศนิยมมาเกิน 2 ตำแหน่ง
 	if !r.Amount.Equal(r.Amount.Round(2)) {
 		return domain.ExpenseItem{}, "amount มีทศนิยมได้ไม่เกิน 2 ตำแหน่ง"
 	}
@@ -89,6 +101,7 @@ func (r itemRequest) toItem() (domain.ExpenseItem, string) {
 		return domain.ExpenseItem{}, "expense_date ต้องเป็นรูปแบบ YYYY-MM-DD"
 	}
 	desc := strings.TrimSpace(r.Description)
+	// นับเป็นตัวอักษร ไม่ใช่ byte เพราะอักษรไทย 1 ตัวใช้ 3 byte
 	if desc == "" || utf8.RuneCountInString(desc) > 500 {
 		return domain.ExpenseItem{}, "description ต้องมี 1-500 ตัวอักษร"
 	}
@@ -100,6 +113,7 @@ func (r itemRequest) toItem() (domain.ExpenseItem, string) {
 	}, ""
 }
 
+// UpdateItem แก้รายการในใบเบิก ต้องส่งมาครบทุก field (PUT /claims/:id/items/:itemId)
 func (h *ClaimHandler) UpdateItem(c fiber.Ctx) error {
 	id := fiber.Params[uint](c, "id")
 	itemID := fiber.Params[uint](c, "itemId")
@@ -123,6 +137,7 @@ func (h *ClaimHandler) UpdateItem(c fiber.Ctx) error {
 	return c.JSON(updated)
 }
 
+// DeleteItem ลบรายการออกจากใบเบิก ตอบ 204 ไม่มี body (DELETE /claims/:id/items/:itemId)
 func (h *ClaimHandler) DeleteItem(c fiber.Ctx) error {
 	id := fiber.Params[uint](c, "id")
 	itemID := fiber.Params[uint](c, "itemId")
@@ -135,6 +150,7 @@ func (h *ClaimHandler) DeleteItem(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// Delete ลบใบเบิกทั้งใบ ตอบ 204 ไม่มี body (DELETE /claims/:id)
 func (h *ClaimHandler) Delete(c fiber.Ctx) error {
 	id := fiber.Params[uint](c, "id")
 	if id == 0 {
@@ -146,21 +162,25 @@ func (h *ClaimHandler) Delete(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// actionRequest คือ body ของ submit, approve, reject และ return
 type actionRequest struct {
 	Reason string `json:"reason"`
 }
 
+// ทั้ง 4 endpoint ทำงานเหมือนกัน ต่างแค่ชื่อ action จึงใช้ act ร่วมกัน
 func (h *ClaimHandler) Submit(c fiber.Ctx) error  { return h.act(c, domain.ActionSubmit) }
 func (h *ClaimHandler) Approve(c fiber.Ctx) error { return h.act(c, domain.ActionApprove) }
 func (h *ClaimHandler) Reject(c fiber.Ctx) error  { return h.act(c, domain.ActionReject) }
 func (h *ClaimHandler) Return(c fiber.Ctx) error  { return h.act(c, domain.ActionReturn) }
 
+// act ตรวจ id และ reason แล้วให้ service เปลี่ยนสถานะใบ (POST /claims/:id/<action>)
 func (h *ClaimHandler) act(c fiber.Ctx, action string) error {
 	id := fiber.Params[uint](c, "id")
 	if id == 0 {
 		return writeValidationError(c, "id ต้องเป็นตัวเลขที่มากกว่า 0")
 	}
 	var req actionRequest
+	// submit และ approve ไม่ส่ง body ก็ได้ จึงอ่านเฉพาะตอนที่มี
 	if len(c.Body()) > 0 {
 		if err := c.Bind().Body(&req); err != nil {
 			return writeValidationError(c, "body ต้องเป็น JSON ที่ถูกต้อง")
@@ -174,6 +194,7 @@ func (h *ClaimHandler) act(c fiber.Ctx, action string) error {
 	if utf8.RuneCountInString(reason) > 1000 {
 		return writeValidationError(c, "reason ต้องไม่เกิน 1000 ตัวอักษร")
 	}
+	// ไม่มีเหตุผล = nil เพื่อเก็บเป็น NULL ในฐานข้อมูล ไม่ใช่ข้อความว่าง
 	var reasonPtr *string
 	if reason != "" {
 		reasonPtr = &reason
@@ -185,6 +206,7 @@ func (h *ClaimHandler) act(c fiber.Ctx, action string) error {
 	return c.JSON(claim)
 }
 
+// ListActions ดูประวัติของใบเบิกว่าใครทำอะไรเมื่อไร (GET /claims/:id/actions)
 func (h *ClaimHandler) ListActions(c fiber.Ctx) error {
 	id := fiber.Params[uint](c, "id")
 	if id == 0 {
@@ -209,6 +231,7 @@ func queryInt(c fiber.Ctx, name string, def, max int) (int, bool) {
 	return n, err == nil && n >= 1 && n <= max
 }
 
+// List ดูรายการใบเบิก กรองตามสถานะและแบ่งหน้า (GET /claims?status=&page=&page_size=)
 func (h *ClaimHandler) List(c fiber.Ctx) error {
 	page, ok := queryInt(c, "page", 1, maxPage)
 	if !ok {
