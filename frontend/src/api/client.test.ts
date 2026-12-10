@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, apiFetch  } from './client'
 
+
 // สร้าง fetch ปลอมที่ตอบตามที่กำหนด แล้วแทน fetch จริงไว้ใน test นี้
 function mockFetch(status: number, body: string){
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(body || null, {status}))
