@@ -1,10 +1,10 @@
 import { errorMessage } from "../api/errors";
 import { useUsers } from "../api/queries";
-import { userCurrentUser } from "../context/currentUser";
+import { useCurrentUser } from "../context/currentUser";
 
 export function UserPicker() {
   const users = useUsers();
-  const { user, setUserId } = userCurrentUser();
+  const { user, setUserId } = useCurrentUser();
   if (users.isError) return <p role="alert">{errorMessage(users.error)}</p>;
 
   return (

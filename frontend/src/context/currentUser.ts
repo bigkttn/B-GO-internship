@@ -8,7 +8,7 @@ export interface CurrentUserValue {
 
 export const CurrentUserContext = createContext<CurrentUserValue | null>(null)
 
-export function userCurrentUser(){
+export function useCurrentUser(){
     const value = useContext(CurrentUserContext)
     if (!value) throw new Error('useCurrentUser ต้องอยู่ในรูป CurrentUserProvider')
     return value

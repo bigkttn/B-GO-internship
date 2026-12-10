@@ -1,10 +1,10 @@
 import { errorMessage } from "./api/errors";
 import { useClaims } from "./api/queries";
 import { UserPicker } from "./components/UserPicker";
-import { userCurrentUser } from "./context/currentUser";
+import { useCurrentUser } from "./context/currentUser";
 
 function App() {
-  const { user } = userCurrentUser();
+  const { user } = useCurrentUser();
   return (
     <>
       <header>
