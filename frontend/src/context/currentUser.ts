@@ -13,3 +13,10 @@ export function useCurrentUser(){
     if (!value) throw new Error('useCurrentUser ต้องอยู่ในรูป CurrentUserProvider')
     return value
 }
+
+// ใช้ในหน้าที่อยู่ใต้ Layout ซึ่ง Layout แสดงหน้าก็ต่อเมื่อเลือกผู้ใช้แล้ว จึงได้ User แน่นอน ไม่ต้องเช็ก null ซ้ำทุกหน้า
+export function useSelectedUser(){
+    const { user } = useCurrentUser()
+    if (!user) throw new Error('useSelectedUser ต้องใช้ในหน้าที่อยู่ใต้ layout')
+    return user
+}

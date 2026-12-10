@@ -1,33 +1,29 @@
-import { errorMessage } from "./api/errors";
-import { useClaims } from "./api/queries";
-import { UserPicker } from "./components/UserPicker";
-import { useCurrentUser } from "./context/currentUser";
+import { Navigate, Route, Routes } from "react-router";
+import { Layout } from "./components/Layout";
+import { ClaimDetailPage } from "./pages/ClaimDetailPage";
+import { ClaimsPage } from "./pages/ClaimsPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 
+// ทุก path ตรงกับแผนผังใน docs/screens.md
 function App() {
-  const { user } = useCurrentUser();
   return (
-    <>
-      <header>
-        <h1>ระบบเบิกค่าใช้จ่าย</h1>
-        <UserPicker />
-      </header>
-      <main>
-        {user ? (
-          <ClaimCount userId={user.id} />
-        ) : (
-          <p>กรุณาเลือกผู้ใช้ที่มุมขวาบน</p>
-        )}
-      </main>
-    </>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Navigate to="/claims" replace />} />
+        <Route path="claims" element={<ClaimsPage />} />
+        <Route path="approvals" element={<ComingSoon chapter={7} />} />
+        <Route path="claims/new" element={<ComingSoon chapter={9} />} />
+        <Route path="claims/:id" element={<ClaimDetailPage />} />
+        <Route path="claims/:id/edit" element={<ComingSoon chapter={9} />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }
 
-function ClaimCount({ userId }: { userId: number }) {
-  const claims = useClaims(userId, { page: 1, page_size: 1 });
-
-  if (claims.isPending) return <p>กำลังโหลด...</p>;
-  if (claims.isError) return <p role="alert">{errorMessage(claims.error)}</p>;
-  return <p>ใบเบิกที่คุณเห็นได้ทั้งหมด {claims.data.total} ใบ</p>;
+// shortcut: หน้าที่ยังไม่ได้ทำ จะถูกแทนในบทที่ระบุ
+function ComingSoon({ chapter }: { chapter: number }) {
+  return <p>หน้านี้จะทำในบทที่ {chapter}</p>;
 }
 
 export default App;

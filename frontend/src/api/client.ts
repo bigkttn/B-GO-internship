@@ -73,3 +73,9 @@ function isErrorResponse(x: unknown): x is ErrorResponse{
         typeof x.error.code === 'string'
     )
 }
+
+// error 4xx คือคำขอผิดหรือไม่มีสิทธิ์ (เช่น 403, 404) ลองใหม่กี่ครั้งก็ได้ผลเดิม
+export function isClientError(err: unknown): boolean  {
+    return err instanceof ApiError && err.status >= 400 && err.status < 500
+}
+

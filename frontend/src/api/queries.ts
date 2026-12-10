@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getUsers, listClaims } from './endpoints'
+import { getClaim, getUsers, listClaims } from './endpoints'
 import type { ListClaimsParams } from './types'
 
 // hook ที่ component ใช้ดึงข้อมูล 1 hook ต่อ 1 ชนิดข้อมูล
@@ -17,5 +17,12 @@ export function useClaims(userId: number, params: ListClaimsParams){
     return useQuery({
         queryKey: ['claims', userId, params],
         queryFn: () => listClaims(userId, params)
+    })
+}
+
+export function useClaim(userId: number, id: number){
+    return useQuery({
+        queryKey: ['claims', userId, id],
+        queryFn: () => getClaim(userId, id)
     })
 }
