@@ -4,7 +4,6 @@ import { QueryState } from "../components/QueryState";
 import { useSelectedUser } from "../context/currentUser";
 import { STATUS_LABEL } from "../lib/labels";
 import { NotFoundPage } from "./NotFoundPage";
-import { use } from "react";
 
 export function ClaimDetailPage() {
   const id = Number(useParams().id);

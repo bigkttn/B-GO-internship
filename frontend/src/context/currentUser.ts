@@ -10,7 +10,7 @@ export const CurrentUserContext = createContext<CurrentUserValue | null>(null)
 
 export function useCurrentUser(){
     const value = useContext(CurrentUserContext)
-    if (!value) throw new Error('useCurrentUser ต้องอยู่ในรูป CurrentUserProvider')
+    if (!value) throw new Error('useCurrentUser ต้องอยู่ใน CurrentUserProvider')
     return value
 }
 

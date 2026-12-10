@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useClaim, useClaims } from "../api/queries";
+import { useClaims } from "../api/queries";
 import { QueryState } from "../components/QueryState";
 import { useSelectedUser } from "../context/currentUser";
 import { STATUS_LABEL } from "../lib/labels";
@@ -21,7 +21,7 @@ export function ClaimsPage() {
           <ul>
             {page.data.map((c) => (
               <li key={c.id}>
-                <Link to={`/claims/${c.id}`}>ใบเบิก #{c.id}</Link>
+                <Link to={`/claims/${c.id}`}>ใบเบิก #{c.id}</Link>{" "}
                 {STATUS_LABEL[c.status]}
               </li>
             ))}

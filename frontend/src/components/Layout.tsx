@@ -21,7 +21,9 @@ export function Layout() {
         <h1>ระบบเบิกค่าใช้จ่าย</h1>
         {user && (
           <nav aria-label="เมนูหลัก">
-            <NavLink to={"/claims"}>ใบเบิก</NavLink>
+            <NavLink to={"/claims"} end>
+              ใบเบิก
+            </NavLink>{" "}
             {user.role !== "employee" && (
               <NavLink to="/approvals">รอฉันอนุมัติ</NavLink>
             )}{" "}
