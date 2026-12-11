@@ -1,11 +1,13 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
-import { isClientError } from "./api/client";
-import App from "./App.tsx";
-import { CurrentUserProvider } from "./context/CurrentUserProvider";
-import "./index.css";
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
+import { isClientError } from './api/client'
+import App from './App.tsx'
+import { CurrentUserProvider } from './context/CurrentUserProvider'
+import { ThemeProvider } from './context/ThemeProvider'
+import { ToastProvider } from './context/ToastProvider'
+import './index.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,15 +16,20 @@ const queryClient = new QueryClient({
       retry: (failureCount, error) => !isClientError(error) && failureCount < 2,
     },
   },
-});
-createRoot(document.getElementById("root")!).render(
+})
+
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <CurrentUserProvider>
-          <App />
-        </CurrentUserProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <CurrentUserProvider>
+              <App />
+            </CurrentUserProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
-);
+)
