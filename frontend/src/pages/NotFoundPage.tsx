@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router'
 import { STATE_CARD_PRIMARY_ACTION, StateCard } from '../components/StateCard'
 
+// หน้า 404 แสดงเมื่อเข้า URL ที่ไม่มีอยู่หรือพารามิเตอร์ :id ไม่ถูกต้อง
 export function NotFoundPage() {
   return (
     <StateCard

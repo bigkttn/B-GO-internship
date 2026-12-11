@@ -25,6 +25,7 @@ const INPUT_BASE =
 const INPUT_OK = 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-600'
 const INPUT_ERR = 'border-red-500 bg-red-50/40 dark:border-red-500 dark:bg-red-950/20'
 
+// ฟอร์มเพิ่ม/แก้ไขรายการค่าใช้จ่าย ใช้ร่วมกันทั้งหน้าสร้างใบใหม่และหน้าแก้ไขใบเดิม
 export function ClaimForm({ claimId, categories, initialRows, returnReason }: Props) {
   const user = useSelectedUser()
   const navigate = useNavigate()
@@ -40,6 +41,7 @@ export function ClaimForm({ claimId, categories, initialRows, returnReason }: Pr
   const isTwoSteps = steps === 2
   const meterPercent = Math.min(100, Math.round((totalSatang / ONE_STEP_LIMIT) * 100))
 
+  // อัปเดตค่าในช่องที่พิมพ์ พร้อมล้าง error เฉพาะช่องนั้นและปลดสถานะ saved
   function updateRow(index: number, field: RowField, value: string) {
     setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
     setErrors((prev) => {
@@ -50,12 +52,14 @@ export function ClaimForm({ claimId, categories, initialRows, returnReason }: Pr
     setSaved(false)
   }
 
+  // ลบแถวรายการตาม index และล้าง error เดิมทั้งหมดเพราะเลขลำดับแถวเลื่อน
   function removeRow(index: number) {
     setRows((prev) => prev.filter((_, i) => i !== index))
     setErrors({}) // ลำดับแถวเลื่อน error ที่ผูกกับเลขแถวเดิมจึงใช้ไม่ได้แล้ว
     setSaved(false)
   }
 
+  // ตรวจความถูกต้องด้วย Zod ก่อนส่งไป backend (submit=false บันทึกร่าง, submit=true ส่งอนุมัติ)
   function handleSave(submit: boolean) {
     const result = validateRows(rows)
     if (!result.ok) return setErrors(result.errors)
@@ -85,6 +89,7 @@ export function ClaimForm({ claimId, categories, initialRows, returnReason }: Pr
     )
   }
 
+  // กดปุ่ม submit ของฟอร์ม (หรือกด Enter) ถือว่าบันทึกร่าง
   function onSubmit(e: FormEvent) {
     e.preventDefault()
     handleSave(false)
@@ -112,19 +117,17 @@ export function ClaimForm({ claimId, categories, initialRows, returnReason }: Pr
       {returnReason && (
         <div
           role="note"
-          className="rounded-xl border border-orange-200 border-l-4 border-l-orange-500 bg-orange-50 p-4 dark:border-orange-900/70 dark:border-l-orange-400 dark:bg-orange-950/40"
+          className="rounded-xl border border-orange-200 bg-orange-50/80 p-4 shadow-2xs dark:border-orange-900/70 dark:bg-orange-950/40"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle
-              size={18}
-              className="mt-0.5 shrink-0 text-orange-600 dark:text-orange-400"
-              aria-hidden="true"
-            />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600 dark:bg-orange-950/80 dark:text-orange-400">
+              <AlertTriangle size={18} aria-hidden="true" />
+            </div>
             <div>
               <strong className="block text-sm font-bold text-orange-900 dark:text-orange-200">
                 ใบนี้ถูกส่งกลับให้แก้ไข
               </strong>
-              <p className="mt-1 mb-0 text-sm text-orange-800 dark:text-orange-100">เหตุผล: {returnReason}</p>
+              <p className="mt-0.5 text-sm text-orange-800 dark:text-orange-100">เหตุผล: {returnReason}</p>
             </div>
           </div>
         </div>
@@ -257,10 +260,10 @@ export function ClaimForm({ claimId, categories, initialRows, returnReason }: Pr
 
       {/* Real-time 5,000 THB Threshold Progress Meter */}
       <div
-        className={`rounded-xl border border-l-4 p-4 shadow-2xs transition-colors motion-reduce:transition-none ${
+        className={`rounded-xl border p-4 shadow-2xs transition-colors motion-reduce:transition-none ${
           isTwoSteps
-            ? 'border-amber-200 border-l-amber-500 bg-amber-50/70 dark:border-amber-900/70 dark:border-l-amber-400 dark:bg-amber-950/30'
-            : 'border-slate-200 border-l-brand bg-white dark:border-slate-800 dark:border-l-blue-400 dark:bg-slate-900'
+            ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/70 dark:bg-amber-950/30'
+            : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
         }`}
       >
         <p className="text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100" aria-live="polite">

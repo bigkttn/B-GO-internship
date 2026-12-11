@@ -52,6 +52,7 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
      return data as T
 }
 
+// อ่าน response body เป็น JSON อย่างปลอดภัย (รองรับ 204 No Content ที่ไม่มี body หรือ HTML error จาก proxy)
 async function readJson(res: Response): Promise<unknown> {
     const text = await res.text()
     if (!text) return undefined
@@ -62,6 +63,7 @@ async function readJson(res: Response): Promise<unknown> {
     }
 }
 
+// type guard ตรวจว่า JSON ที่ได้ตรงกับโครงสร้าง ErrorResponse ({ error: { code, ... } }) ของ backend หรือไม่
 function isErrorResponse(x: unknown): x is ErrorResponse{
     return(
         typeof x === 'object' &&

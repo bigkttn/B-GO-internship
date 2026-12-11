@@ -10,6 +10,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 
 type DialogKind = 'reject' | 'return' | 'delete'
 
+// กำหนดข้อความ สีปุ่มยืนยัน และเงื่อนไขว่าต้องกรอกเหตุผลหรือไม่ สำหรับหน้าต่างยืนยันแต่ละแบบ
 const DIALOG = {
   reject: {
     title: 'ปฏิเสธใบเบิกนี้? ปฏิเสธแล้วแก้ไขหรือส่งใหม่ไม่ได้',
@@ -47,6 +48,7 @@ export function ClaimActions({ user, claim, owner }: { user: User; claim: Claim;
     setDialog(kind)
   }
 
+  // ส่งคำสั่งลบหรือเปลี่ยนสถานะตามชนิดของ dialog ที่ผู้ใช้ยืนยัน
   function confirm(reason: string) {
     if (dialog === 'delete') {
       remove.mutate(claim.id, {

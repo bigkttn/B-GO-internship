@@ -8,6 +8,7 @@ import { STATE_CARD_PRIMARY_ACTION, StateCard } from '../components/StateCard'
 import { useSelectedUser } from '../context/currentUser'
 import { emptyRow } from '../lib/claimForm'
 
+// หน้าสร้างใบเบิกใหม่ (/claims/new) เข้าใช้งานได้เฉพาะบทบาท employee เท่านั้น
 export function NewClaimPage() {
   const user = useSelectedUser()
   const categories = useCategories(user.id)

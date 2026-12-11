@@ -7,8 +7,10 @@ interface Props {
   onChange: (page: number) => void
 }
 
+// แถบเปลี่ยนหน้าแบบก่อนหน้า / ถัดไป คำนวณหน้าสุดท้ายจาก total และ pageSize
 export function Pagination({ page, pageSize, total, onChange }: Props) {
   const lastPage = Math.max(1, Math.ceil(total / pageSize))
+  // กันกรณี URL ระบุเลขหน้าเกินหน้าสุดท้าย กดย้อนกลับจะได้มาที่หน้าสุดท้ายจริง
   const prevPage = Math.min(page - 1, lastPage)
 
   return (

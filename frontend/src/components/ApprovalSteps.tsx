@@ -1,6 +1,7 @@
 import { Check, Circle, Clock, X } from 'lucide-react'
 import type { Step, StepState } from '../lib/approval'
 
+// ข้อความสถานะของแต่ละขั้นในแถบความคืบหน้าการอนุมัติ
 const STATE_TEXT: Record<StepState, string> = {
   done: 'ผ่านแล้ว',
   current: 'กำลังรอ',
@@ -8,6 +9,7 @@ const STATE_TEXT: Record<StepState, string> = {
   rejected: 'ถูกปฏิเสธ',
 }
 
+// สไตล์วงกลม ข้อความ และเส้นเชื่อม แยกตามสถานะแต่ละขั้น (done / current / todo / rejected)
 const CIRCLE_CLASSES: Record<StepState, string> = {
   done: 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950',
   current:
@@ -30,6 +32,7 @@ const CONNECTOR_CLASSES: Record<StepState, string> = {
   rejected: 'bg-red-300 dark:bg-red-800',
 }
 
+// เลือกไอคอนให้ตรงกับสถานะของขั้นนั้น
 function StepIcon({ state }: { state: StepState }) {
   const props = { size: 15, 'aria-hidden': true as const }
   switch (state) {
@@ -44,6 +47,7 @@ function StepIcon({ state }: { state: StepState }) {
   }
 }
 
+// แถบแสดงลำดับขั้นการอนุมัติ (2 ขั้นสำหรับ ≤ 5,000 บาท หรือ 3 ขั้นเมื่อต้องผ่านการเงิน)
 export function ApprovalSteps({ steps }: { steps: Step[] }) {
   return (
     <ol

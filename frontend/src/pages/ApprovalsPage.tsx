@@ -25,6 +25,7 @@ export function ApprovalsPage() {
     )
   }
 
+  // ข้อความอธิบายใต้หัวข้อหน้า แยกตามบทบาทของผู้อนุมัติ
   const stageText =
     user.role === 'manager'
       ? 'ใบเบิกของลูกทีมที่รอหัวหน้าตรวจสอบและอนุมัติ'

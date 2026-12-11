@@ -1,7 +1,9 @@
 // type ทั้งหมดตรงกับdocs/api-spec.md ของ backend ถ้าแก้ spec ต้องแก้ที่นี่ด้วย
 
+// บทบาทของผู้ใช้ในระบบ (กำหนดสิทธิ์การสร้างและอนุมัติใบเบิก)
 export type Role = 'employee' | 'manager' | 'finance'
 
+// สถานะทั้งหมดของใบเบิกใน workflow
 export type ClaimStatus = 
     | 'draft'
     | 'pending_manager'
@@ -10,9 +12,10 @@ export type ClaimStatus =
     | 'rejected'
     | 'returned'
 
+// การดำเนินการที่เปลี่ยนสถานะใบเบิกได้
 export type ActionType = 'submit' | 'approve' | 'reject' | 'return'
 
-// response
+// ---------- โครงสร้างข้อมูลที่ backend ตอบกลับ (Response) ----------
 
 export interface User{
     id: number
@@ -62,6 +65,7 @@ export interface ClaimAction {
     created_at: string
 }
 
+// รูปแบบข้อมูลแบบแบ่งหน้า (Pagination) จาก GET /claims
 export interface Page<T>{
     data: T[]
     page: number
@@ -69,11 +73,12 @@ export interface Page<T>{
     total: number
 }
 
+// รูปแบบ error กลางจาก backend (field จะมีเฉพาะตอน validation ผิดรายช่อง)
 export interface ErrorResponse{
     error: {code: string; message: string; field?: string}
 }
 
-//request
+// ---------- โครงสร้างข้อมูลที่ frontend ส่งไป (Request) ----------
 
 export interface ListClaimsParams{
     status?: ClaimStatus

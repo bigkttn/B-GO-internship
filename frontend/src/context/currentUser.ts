@@ -2,12 +2,14 @@ import { createContext ,useContext  } from 'react'
 import type { User } from '../api/types'
 
 export interface CurrentUserValue {
-    user:User | null// null = ยังไม่เลือก หรือรายชื่อยังโหลดไม่เสร็จ
-    setUserId: (id: number | null) => void
+    user:User | null // null = ยังไม่เลือก หรือรายชื่อยังโหลดไม่เสร็จ
+    setUserId: (id: number | null) => void // เปลี่ยนผู้ใช้ปัจจุบันและจำไว้ใน localStorage
 }
 
+// Context กลางสำหรับแชร์ข้อมูลผู้ใช้ที่เลือกอยู่ไปทั่วทั้งแอป
 export const CurrentUserContext = createContext<CurrentUserValue | null>(null)
 
+// ใช้ในส่วนที่อาจยังไม่ได้เลือกผู้ใช้ เช่น UserPicker และ Layout
 export function useCurrentUser(){
     const value = useContext(CurrentUserContext)
     if (!value) throw new Error('useCurrentUser ต้องอยู่ใน CurrentUserProvider')

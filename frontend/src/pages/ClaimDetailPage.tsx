@@ -21,6 +21,7 @@ function parsePositiveId(rawId: string | undefined): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
+// สีจุดบนเส้น timeline ประวัติการดำเนินการ แยกตามประเภทของ action
 const TIMELINE_DOT_CLASSES: Record<ActionType, string> = {
   submit: 'bg-brand ring-blue-100 dark:bg-blue-400 dark:ring-blue-950',
   approve: 'bg-emerald-600 ring-emerald-100 dark:bg-emerald-400 dark:ring-emerald-950',
@@ -28,12 +29,14 @@ const TIMELINE_DOT_CLASSES: Record<ActionType, string> = {
   reject: 'bg-red-600 ring-red-100 dark:bg-red-400 dark:ring-red-950',
 }
 
+// หน้ารายละเอียดใบเบิก (/claims/:id) ตรวจ :id จาก URL ก่อนส่งต่อไปโหลดข้อมูล
 export function ClaimDetailPage() {
   const id = parsePositiveId(useParams().id)
   if (id === null) return <NotFoundPage />
   return <ClaimDetail id={id} />
 }
 
+// โหลดใบเบิก ประวัติ และรายชื่อผู้ใช้ (เพื่อหาหัวหน้าของเจ้าของใบสำหรับตรวจสิทธิ์ปุ่มอนุมัติ)
 function ClaimDetail({ id }: { id: number }) {
   const user = useSelectedUser()
   const claim = useClaim(user.id, id)
@@ -84,6 +87,7 @@ function ClaimDetail({ id }: { id: number }) {
   )
 }
 
+// ส่วนสรุปข้อมูลใบเบิก: การ์ดสรุป 3 ช่อง, แถบขั้นอนุมัติ และตารางรายการค่าใช้จ่าย
 function ClaimSummary({
   claim,
   actions,
@@ -206,6 +210,7 @@ function ClaimSummary({
   )
 }
 
+// แสดงประวัติการดำเนินการของใบเบิกเรียงตามลำดับเวลา พร้อมเหตุผลเมื่อถูกส่งกลับหรือปฏิเสธ
 function History({ actions }: { actions: ClaimAction[] }) {
   const users = useUsers()
   const nameOf = (id: number) => users.data?.find((u) => u.id === id)?.name ?? `ผู้ใช้ #${id}`

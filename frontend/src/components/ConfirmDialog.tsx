@@ -37,6 +37,7 @@ export function ConfirmDialog({
     if (ref.current && !ref.current.open) ref.current.showModal()
   }, [])
 
+  // ตรวจเหตุผลด้วย reasonSchema เมื่อจำเป็น (กรณีปฏิเสธหรือส่งกลับ) ก่อนส่งค่ากลับให้ผู้เรียก
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!needReason) return onConfirm('')

@@ -10,6 +10,7 @@ export const STATUS_LABEL: Record<ClaimStatus, string> = {
   returned: 'ถูกส่งกลับให้แก้ไข',
 }
 
+// ชื่อการดำเนินการภาษาไทยสำหรับแสดงในประวัติการดำเนินการ (Timeline)
 export const ACTION_LABEL: Record<ActionType, string> = {
   submit: 'ส่งใบเบิก',
   approve: 'อนุมัติ',

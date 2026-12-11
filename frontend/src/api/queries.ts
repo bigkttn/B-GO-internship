@@ -33,6 +33,7 @@ export function useCategories(userId: number) {
   })
 }
 
+// ดึงรายการใบเบิกตามตัวกรองและเลขหน้า แยก cache ตาม userId และ params
 export function useClaims(userId: number, params: ListClaimsParams) {
   return useQuery({
     queryKey: ['claims', userId, params],
@@ -40,6 +41,7 @@ export function useClaims(userId: number, params: ListClaimsParams) {
   })
 }
 
+// ดึงรายละเอียดใบเบิก 1 ใบ (รวมรายการค่าใช้จ่าย)
 export function useClaim(userId: number, id: number) {
   return useQuery({
     queryKey: ['claims', userId, id],
@@ -47,6 +49,7 @@ export function useClaim(userId: number, id: number) {
   })
 }
 
+// ดึงประวัติการดำเนินการของใบเบิก 1 ใบ สำหรับแสดงเป็น timeline
 export function useClaimActions(userId: number, id: number) {
   return useQuery({
     queryKey: ['claims', userId, id, 'actions'],
@@ -59,6 +62,7 @@ export function useClaimActions(userId: number, id: number) {
 // รายการ รายละเอียด และประวัติทุกตัวขึ้นต้นด้วย 'claims' จึงดึงใหม่ทั้งหมด หน้าจอแสดงค่าล่าสุดโดยไม่ต้อง refresh
 // ที่ invalidate ตอน error ด้วย เพราะ INVALID_STATUS แปลว่าข้อมูลบนจอเก่าแล้ว ต้องดึงของจริงมาแสดง
 
+// สั่ง submit / approve / reject / return ใบเบิก
 export function useClaimAction(userId: number, claimId: number) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -68,6 +72,7 @@ export function useClaimAction(userId: number, claimId: number) {
   })
 }
 
+// ลบใบเบิก (ใช้ได้กับร่างหรือใบที่ถูกส่งกลับ)
 export function useDeleteClaim(userId: number) {
   const queryClient = useQueryClient()
   return useMutation({

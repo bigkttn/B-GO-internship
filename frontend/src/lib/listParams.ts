@@ -6,11 +6,13 @@ export function parseStatus(value: string | null): ClaimStatus | undefined {
   return value !== null && isClaimStatus(value) ? value : undefined
 }
 
+// แปลง ?page= เป็นเลขหน้าตั้งแต่ 1 ถึง 1,000,000 ถ้าไม่ใช่จำนวนเต็มบวกปลอดภัยให้กลับไปหน้า 1
 export function parsePage(value: string | null): number {
   const page = Number(value)
   return Number.isSafeInteger(page) && page > 0 && page <= 1_000_000 ? page : 1
 }
 
+// ใช้ Object.hasOwn เพื่อกันชื่อ property จาก prototype (เช่น toString) หลุดผ่านว่าเป็นสถานะจริง
 function isClaimStatus(value: string): value is ClaimStatus {
   return Object.hasOwn(STATUS_LABEL, value)
 }

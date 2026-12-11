@@ -3,6 +3,7 @@ import { useUsers } from '../api/queries'
 import type { Role } from '../api/types'
 import { useCurrentUser } from '../context/currentUser'
 
+// ชื่อบทบาทภาษาไทยและสีป้ายสำหรับแสดงข้าง dropdown เลือกผู้ใช้
 const ROLE_LABEL: Record<Role, string> = {
   employee: 'พนักงาน',
   manager: 'หัวหน้า',
@@ -17,6 +18,7 @@ const ROLE_BADGE_CLASS: Record<Role, string> = {
     'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200',
 }
 
+// ตัวเลือกสลับผู้ใช้ที่มุมขวาบนแทนระบบ login และแสดงป้ายบทบาทของคนที่เลือกอยู่
 export function UserPicker() {
   const users = useUsers()
   const { user, setUserId } = useCurrentUser()

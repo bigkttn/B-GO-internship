@@ -6,6 +6,7 @@ import { useSelectedUser } from '../context/currentUser'
 import { STATUS_LABEL } from '../lib/labels'
 import { parseStatus } from '../lib/listParams'
 
+// สไตล์ปุ่มตัวกรองสถานะแบบ chip แยกสถานะที่ถูกเลือกและยังไม่ถูกเลือก
 const CHIP_BASE =
   'inline-flex min-h-10 cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[color,background-color,border-color,transform] motion-reduce:transition-none active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-brand dark:focus-visible:ring-blue-400'
 const CHIP_ACTIVE =
@@ -13,6 +14,7 @@ const CHIP_ACTIVE =
 const CHIP_IDLE =
   'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
 
+// หน้ารายการใบเบิกหลัก (/claims) อ่านและเก็บตัวกรองสถานะไว้ใน URL (?status=)
 export function ClaimsPage() {
   const user = useSelectedUser()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -25,6 +27,7 @@ export function ClaimsPage() {
 
   const statusEntries = Object.entries(STATUS_LABEL) as [ClaimStatus, string][]
 
+  // ปุ่มทางออกในสถานะว่าง: ถ้ากรองอยู่ให้ล้างตัวกรอง ถ้ายังไม่มีใบเบิกเลยและเป็นพนักงานให้กดสร้างใบใหม่
   const emptyAction = status ? (
     <button
       type="button"

@@ -17,12 +17,14 @@ function parsePositiveId(rawId: string | undefined): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
+// หน้าแก้ไขใบเบิก (/claims/:id/edit) ตรวจความถูกต้องของ :id จาก URL ก่อนโหลดข้อมูล
 export function EditClaimPage() {
   const id = parsePositiveId(useParams().id)
   if (id === null) return <NotFoundPage />
   return <EditClaim id={id} />
 }
 
+// โหลดข้อมูลใบเบิกเดิม ประวัติ (เพื่อดึงเหตุผลตอนถูกส่งกลับ) และหมวดค่าใช้จ่ายสำหรับใส่ในฟอร์ม
 function EditClaim({ id }: { id: number }) {
   const user = useSelectedUser()
   const claim = useClaim(user.id, id)

@@ -7,6 +7,7 @@ import { useCurrentUser } from '../context/currentUser'
 import { useTheme } from '../context/theme'
 import { UserPicker } from './UserPicker'
 
+// สไตล์ลิงก์เมนูในส่วนหัว แยกสถานะปกติและหน้าที่กำลังเปิดอยู่
 const NAV_BASE =
   'inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors'
 const NAV_IDLE = 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-50'
@@ -16,6 +17,7 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
   return `${NAV_BASE} ${isActive ? NAV_ACTIVE : NAV_IDLE}`
 }
 
+// ลิงก์ "รอฉันอนุมัติ" พร้อมตัวเลข badge แสดงจำนวนใบที่รออนุมัติ (ใช้เฉพาะ manager และ finance)
 function PendingApprovalsLink({ userId, role }: { userId: number; role: 'manager' | 'finance' }) {
   const pendingStatus: ClaimStatus = role === 'manager' ? 'pending_manager' : 'pending_finance'
   // ใช้ query key เดียวกับหน้า ApprovalsPage เพื่อให้ TanStack Query แชร์ cache โดยไม่ยิง request ซ้ำ

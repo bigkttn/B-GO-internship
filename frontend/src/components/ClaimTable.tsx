@@ -5,6 +5,7 @@ import type { Claim, ClaimStatus } from '../api/types'
 import { STATUS_LABEL } from '../lib/labels'
 import { formatBaht } from '../lib/money'
 
+// สีกรอบ พื้นหลัง และตัวอักษรของป้ายสถานะครบทั้ง 6 สถานะ
 const STATUS_BADGE_CLASSES: Record<ClaimStatus, string> = {
   draft:
     'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
@@ -20,6 +21,7 @@ const STATUS_BADGE_CLASSES: Record<ClaimStatus, string> = {
     'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950/60 dark:text-orange-300',
 }
 
+// ไอคอนประกอบป้ายสถานะ เพื่อไม่ให้สื่อความหมายด้วยสีเพียงอย่างเดียว
 function StatusIcon({ status }: { status: ClaimStatus }) {
   const props = { size: 14, className: 'shrink-0', 'aria-hidden': true as const }
   switch (status) {
@@ -38,6 +40,7 @@ function StatusIcon({ status }: { status: ClaimStatus }) {
   }
 }
 
+// ป้ายแสดงสถานะใบเบิก (ไอคอน + ชื่อสถานะภาษาไทย) ใช้ทั้งในตารางและหน้ารายละเอียด
 export function StatusBadge({ status }: { status: ClaimStatus }) {
   return (
     <span
